@@ -82,11 +82,30 @@ describe('buildRailModel', () => {
   });
 });
 
+describe('buildRailModel: problems', () => {
+  it('carries a loaded service\'s problem to the rail', () => {
+    const items = buildRailModel(input({ problem: (id) => (id === 'slack' ? 'not-connecting' : null) }));
+    expect(items.map((i) => i.problem)).toEqual([null, 'not-connecting']);
+  });
+
+  it('drops the problem of a sleeping service, whose page no longer exists', () => {
+    const items = buildRailModel(input({
+      loaded: (id) => id !== 'slack',
+      problem: () => 'unreadable-data',
+    }));
+    expect(items.map((i) => i.problem)).toEqual(['unreadable-data', null]);
+  });
+
+  it('reports no problems when main supplies none', () => {
+    expect(buildRailModel(input()).map((i) => i.problem)).toEqual([null, null]);
+  });
+});
+
 describe('nextActiveId', () => {
   const items = (ids: string[], detached: string[] = [], sleeping: string[] = []) =>
     ids.map((id) => ({
       id, displayName: id, badge: 0, dnd: false, sleeping: sleeping.includes(id),
-      detached: detached.includes(id), active: false,
+      detached: detached.includes(id), active: false, problem: null,
     }));
 
   it('picks the next attached service after the one closing', () => {

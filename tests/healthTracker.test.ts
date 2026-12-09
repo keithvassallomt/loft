@@ -105,6 +105,56 @@ describe('health tracker', () => {
   });
 });
 
+describe('health tracker: Web Workers', () => {
+  /** A stand-in for the page's Worker: a real EventTarget, so `message` dispatch is genuine. */
+  class FakeWorker extends EventTarget {
+    constructor(readonly url: string, readonly opts?: unknown) { super(); }
+    post(data: unknown): void { this.dispatchEvent(new MessageEvent('message', { data })); }
+  }
+
+  it('treats a message from a worker as a sign of life', () => {
+    // Telegram keeps its MTProto socket inside a dedicated worker, where neither the socket
+    // wrapper nor resource timing can see it. Before this, a working Telegram looked silent
+    // for whole rounds and was reloaded after nearly every wake.
+    const c = clock();
+    const win: TrackerWin = { Worker: FakeWorker };
+    const t = startHealthTracker(win, document, c.now);
+    const w = new (win.Worker as typeof FakeWorker)('worker.js', { type: 'module' });
+    c.tick(120_000);
+    expect(t.snapshot().lastActivityMs).toBeNull(); // creating a worker is not network data
+    w.post({ payloads: [{ type: 'updates' }] });
+    c.tick(2_000);
+    expect(t.snapshot().lastActivityMs).toBe(2_000);
+  });
+
+  it('passes the constructor arguments through and leaves the page its own handler', () => {
+    const win: TrackerWin = { Worker: FakeWorker };
+    startHealthTracker(win, document, () => 0);
+    const w = new (win.Worker as typeof FakeWorker)('worker.js', { name: 'account=1' });
+    expect(w.url).toBe('worker.js');
+    expect(w.opts).toEqual({ name: 'account=1' });
+    const got: unknown[] = [];
+    w.addEventListener('message', (e) => got.push((e as MessageEvent).data));
+    w.post('hello');
+    expect(got).toEqual(['hello']);
+  });
+
+  it('keeps instanceof and subclassing working', () => {
+    // The reason for a Proxy rather than a replacement function: the construct trap passes
+    // new.target through, so a subclass still gets its own prototype and methods.
+    const win: TrackerWin = { Worker: FakeWorker };
+    startHealthTracker(win, document, () => 0);
+    const Wrapped = win.Worker as typeof FakeWorker;
+    expect(Wrapped).not.toBe(FakeWorker);
+    expect(Wrapped.prototype).toBe(FakeWorker.prototype);
+    class Sub extends Wrapped { hello(): string { return 'sub'; } }
+    const s = new Sub('worker.js');
+    expect(s).toBeInstanceOf(Sub);
+    expect(s).toBeInstanceOf(FakeWorker);
+    expect(s.hello()).toBe('sub');
+  });
+});
+
 describe('isDraftElement', () => {
   const el = (html: string): Element => {
     document.body.innerHTML = html;

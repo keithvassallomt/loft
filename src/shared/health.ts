@@ -8,9 +8,11 @@
  */
 export interface HealthSnapshot {
   /**
-   * Milliseconds since the page last RECEIVED data from the network — a WebSocket message
-   * or any resource-timing entry (fetch/XHR/long-poll/image). `null` means nothing has ever
-   * arrived since the page loaded.
+   * Milliseconds since the page last RECEIVED data from the network: a WebSocket message,
+   * any resource-timing entry (fetch/XHR/long-poll/image), or a message from one of the
+   * page's Web Workers, which is where an app that keeps its connection in a worker
+   * (Telegram) hands over what it received. `null` means nothing has ever arrived since the
+   * page loaded.
    *
    * This is the whole liveness signal. Every service Loft hosts is a messaging app holding a
    * live connection: keepalives, presence, or a /sync long-poll all land here at least once

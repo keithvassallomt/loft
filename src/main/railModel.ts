@@ -3,6 +3,19 @@ import type { ServiceKind } from './registry';
 import { bubbleGlyph, bubbleHue, type Bubble } from './bubbles';
 import { GRID_ID, services as gridServices, type GridNode } from './gridTree';
 
+/**
+ * Why a loaded service needs the user to look at it. Both are states Loft cannot fix on its
+ * own, so they have to be visible without opening the service; otherwise a broken service
+ * just looks quiet.
+ *
+ * - `not-connecting`: the liveness monitor reloaded it repeatedly without it receiving
+ *   anything, and has stopped trying (liveness.ts).
+ * - `unreadable-data`: its page cannot read some of its own saved data, and Loft did not
+ *   clear it, because that store is more than a cache or a clear already failed to help
+ *   (storageRepair.ts).
+ */
+export type ServiceProblem = 'not-connecting' | 'unreadable-data';
+
 /** One entry in the Loft window's service rail. */
 export interface RailItem {
   id: string;
@@ -16,6 +29,8 @@ export interface RailItem {
   detached: boolean;
   /** The selected tab. At most one, and never a detached service. */
   active: boolean;
+  /** Already gated: null for a sleeping service, which has no page to be broken. */
+  problem: ServiceProblem | null;
 }
 
 /** One pinned conversation as the rail renders it. */
@@ -102,6 +117,8 @@ export interface RailModelInput {
   detached(id: string): boolean;
   badge(id: string): number;
   activeId: string | undefined;
+  /** Ungated (the model drops it for a sleeping service). Absent means no problems. */
+  problem?(id: string): ServiceProblem | null;
 }
 
 /**
@@ -145,6 +162,9 @@ export function buildRailModel(i: RailModelInput): RailItem[] {
         sleeping,
         detached,
         active: !detached && i.activeId === d.id,
+        // The same reasoning as the badge: a sleeping service has no page, so any problem
+        // recorded against the page it had is about something that no longer exists.
+        problem: sleeping ? null : i.problem?.(d.id) ?? null,
       };
     });
 }

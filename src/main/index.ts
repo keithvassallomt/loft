@@ -35,7 +35,7 @@ import { createLivenessMonitor, createWakeDetector, type LivenessMonitor, type W
 import { ensureHubDesktopEntry, writeServiceLauncher, removeServiceLauncher, reconcileServiceLaunchers, serviceLauncherPath, deployInstanceIcon } from './desktop';
 import {
   dbusSegmentFor, listInstances, resolveInstance, validateInstanceName, nameErrorMessage,
-  BRAND_ICON, CUSTOM_ICON, type ServiceInstance,
+  BRAND_ICON, CUSTOM_ICON, kindOf, type ServiceInstance,
 } from './instances';
 import { scanVariants, iconCandidates, variantPngPath } from './icons';
 import {
@@ -54,7 +54,8 @@ import { railDragOutcome } from './railDrag';
 import { railGestureAction, RAIL_SHOW } from './railGesture';
 import { railSlotIndex, type RailSlot } from './railSlots';
 import { moveInOrder } from './railOrder';
-import { orderedRailIds } from './railModel';
+import { orderedRailIds, type ServiceProblem } from './railModel';
+import { storageRepairAction } from './storageRepair';
 import {
   GRID_ID, services as gridServicesOf, prune, validGridServices, autoPlace, isActiveSelection,
   type GridNode,
@@ -402,6 +403,23 @@ const hostKey = (id: string): string | undefined => {
 // is currently enabled — GetStatus() always reports the true count.
 const currentBadge = new Map<string, number>();
 
+// Loaded services that need the user to look at them, shown as a mark in the rail (see
+// ServiceProblem). Two sets rather than one map because the two are raised and cleared by
+// different things: the liveness monitor owns the first, a page's storage report the second.
+const notConnecting = new Set<string>();
+const unreadableData = new Set<string>();
+// Services whose IndexedDB Loft has already cleared during this run. Never cleared before
+// quit, deliberately: one automatic clear per service per run (storageRepairAction).
+const indexedDbCleared = new Set<string>();
+
+/** The one problem the rail shows for a service. Unreadable data wins: it names the cause,
+ *  where not-connecting only names the symptom (and is usually caused by it). */
+function serviceProblem(id: string): ServiceProblem | null {
+  if (unreadableData.has(id)) return 'unreadable-data';
+  if (notConnecting.has(id)) return 'not-connecting';
+  return null;
+}
+
 // Display-name keys for every Loft-owned WINDOW (open = shown or hidden-to-tray) — what
 // the GNOME helper hides from alt-tab/overview/dock when minimized (`SetLoftWindows`).
 // Deliberately not allHosts(): an attached service is not a window, it is a tab inside
@@ -715,6 +733,11 @@ function quitService(id: string): void {
   // exists — recording something nobody is looking at.
   currentConversation.delete(id);
   unreadKeys.delete(id);
+  // Same again for its problems: they were about a page that no longer exists, and the
+  // next one starts with a clean slate, liveness reload count included.
+  notConnecting.delete(id);
+  unreadableData.delete(id);
+  liveness?.forget(id);
   bgStatus?.refresh();
   loft?.refreshRail();
   loft?.refreshTitlebar();
@@ -1593,6 +1616,36 @@ if (isPrimaryInstance) {
     if (sw) liveness?.report(sw.def.id, snapshot);
   });
 
+  // A service's page cannot read some of its own saved data back: an IndexedDB value whose
+  // file a crash left empty (preload/health/storage.ts). A reload cannot fix that, so either
+  // clear the store, where it is only a cache, or show the user (storageRepair.ts). The
+  // message carries nothing: which origin to clear comes from the view's own URL.
+  ipcMain.on('service:storage-unreadable', (e) => {
+    const sw = findBySenderId(e.sender.id);
+    if (!sw) return;
+    const id = sw.def.id;
+    const wc = e.sender;
+    const flag = (): void => {
+      unreadableData.add(id);
+      loft?.refreshRail();
+      // Until this page goes away. A new document (the user reloading, or signing out and
+      // back in) gets a fresh look: if its data is still unreadable it reports again.
+      wc.once('did-navigate', () => { unreadableData.delete(id); loft?.refreshRail(); });
+    };
+    const isCache = getKind(kindOf(id, config))?.indexedDbIsCache === true;
+    if (storageRepairAction({ isCache, alreadyCleared: indexedDbCleared.has(id) }) === 'flag') {
+      const why = isCache ? 'Loft already cleared it once this run' : 'its IndexedDB holds more than a cache';
+      console.log(`Storage: ${id} cannot read some of its saved data; leaving it to the user, because ${why}`);
+      flag();
+      return;
+    }
+    indexedDbCleared.add(id);
+    console.log(`Storage: ${id} cannot read some of its saved data; clearing its IndexedDB (a cache) and reloading`);
+    void sw.clearIndexedDbAndReload()
+      .then((cleared) => { if (!cleared) flag(); })
+      .catch((err) => { console.error(`Storage: clearing ${id}'s IndexedDB failed:`, err); flag(); });
+  });
+
   ipcMain.on('service:notify', (e, p?: { title?: string; body?: string; icon?: string; href?: string; notifyId?: number; epoch?: string }) => {
     const sw = findBySenderId(e.sender.id);
     if (!sw || !p || typeof p.title !== 'string' || typeof p.body !== 'string') return;
@@ -2159,6 +2212,7 @@ if (isPrimaryInstance) {
       onQuit: () => quitting,
       onPersisted: () => boundsFlush.schedule(),
       badge: (id) => currentBadge.get(id) ?? 0,
+      problem: serviceProblem,
       unreadKeys: (id) => unreadKeys.get(id) ?? new Set<string>(),
       iconEpoch: () => iconEpoch,
       detached: isDetached,
@@ -2324,6 +2378,10 @@ if (isPrimaryInstance) {
       // reads as "reloadable" — reload() then no-ops on the same missing host.
       isAudible: (id) => hostOf(id)?.isAudible() ?? false,
       reload: (id) => hostOf(id)?.reload(),
+      setGivenUp: (id, givenUp) => {
+        if (givenUp) notConnecting.add(id); else notConnecting.delete(id);
+        loft?.refreshRail();
+      },
       isOnline: () => {
         // Never let a probe of the network decide there is no network: an unexpected throw
         // here would park the monitor in its offline-retry loop and stop it doing anything.

@@ -61,6 +61,9 @@ export interface ServiceHost {
   reload(): void;
   /** Clear the service's caches (never cookies), then reload. */
   clearAndReload(): Promise<void>;
+  /** Clear the IndexedDB of the page's current origin, then reload. False when there was
+   *  no origin to clear. Only for a cache-only store (storageRepair.ts). */
+  clearIndexedDbAndReload(): Promise<boolean>;
   /** True if the given webContents id belongs to this service's chrome or page. */
   ownsWebContents(id: number): boolean;
 }

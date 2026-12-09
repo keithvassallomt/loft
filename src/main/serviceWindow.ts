@@ -195,6 +195,7 @@ export function createServiceWindow(
     loadUrl: (url: string) => sv.loadUrl(url),
     reload: () => sv.reload(),
     clearAndReload: () => sv.clearAndReload(),
+    clearIndexedDbAndReload: () => sv.clearIndexedDbAndReload(),
     ownsWebContents: (id: number) => titlebar.webContents.id === id || sv.ownsWebContents(id),
   };
 

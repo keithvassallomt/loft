@@ -204,10 +204,28 @@ describe('healthAction', () => {
     })).toBe('reload');
   });
 
-  it('puts the cooldown ahead of everything, so nothing can loop', () => {
-    // A service wedged for a reason a reload cannot fix must be given up on, not retried
-    // every round for ever.
+  it('puts the cooldown ahead of everything, so no verdict reloads twice in quick succession', () => {
+    // Spacing only. Giving up on a service a reload cannot fix is the monitor's job, and is
+    // tested there (maxReloads).
     expect(healthAction({ ...base, snapshot: null, lastReloadAt: base.now - 1_000 })).toBe('skip-cooldown');
+  });
+
+  it('does not take requests made while the page loaded as proof it is connected', () => {
+    // Measured: a Telegram wedged on unreadable saved data fetched its scripts in the first
+    // few seconds after each reload and then nothing at all. A check five minutes later saw
+    // "recent" activity; calling that healthy reset the give-up count after every reload.
+    const loadedFiveMinutesAgo = 5 * 60_000;
+    expect(healthAction({
+      ...base, staleAfterMs: 6 * 60_000,
+      snapshot: snapshot({ uptimeMs: loadedFiveMinutesAgo, lastActivityMs: loadedFiveMinutesAgo - 3_000 }),
+    })).toBe('unconfirmed');
+  });
+
+  it('calls a page healthy once data arrives after its first moments', () => {
+    expect(healthAction({
+      ...base, staleAfterMs: 6 * 60_000,
+      snapshot: snapshot({ uptimeMs: 5 * 60_000, lastActivityMs: 60_000 }),
+    })).toBe('healthy');
   });
 });
 
@@ -223,12 +241,14 @@ function harness(opts: {
   const reloads: string[] = [];
   const pings: string[] = [];
   const logs: string[] = [];
+  const givenUp: Array<[string, boolean]> = [];
   let online = opts.online ?? true;
   const monitor = createLivenessMonitor({
     services: () => opts.services ?? ['whatsapp', 'slack'],
     ping: (id) => pings.push(id),
     isAudible: opts.audible ?? (() => false),
     reload: (id) => reloads.push(id),
+    setGivenUp: (id, g) => givenUp.push([id, g]),
     isOnline: () => online,
     now: clock.now,
     setTimer: clock.setTimer,
@@ -236,7 +256,7 @@ function harness(opts: {
     log: (m) => logs.push(m),
   }, { ...DEFAULT_TUNING, ...opts.tuning });
   return {
-    clock, monitor, reloads, pings, logs,
+    clock, monitor, reloads, pings, logs, givenUp,
     setOnline: (v: boolean) => { online = v; },
   };
 }
@@ -395,5 +415,92 @@ describe('createLivenessMonitor', () => {
     h.clock.advance(DEFAULT_TUNING.graceMs);
     h.monitor.report('slack', snapshot({ lastActivityMs: 240_000 }));
     expect(h.logs.join('\n')).toMatch(/reloading slack — nothing received for 240s/);
+  });
+});
+
+describe('createLivenessMonitor: giving up', () => {
+  // One routine sweep's worth of verdict for one service, then the five minutes that pass
+  // before the next sweep (which is also the cooldown, so every stale round may reload).
+  const sweep = (h: ReturnType<typeof harness>, id: string, s: HealthSnapshot | null): void => {
+    h.monitor.check('sweep');
+    if (s) h.monitor.report(id, s);
+    else h.clock.advance(DEFAULT_TUNING.probeTimeoutMs);
+    h.clock.advance(DEFAULT_TUNING.sweepMs);
+  };
+  const stale = snapshot({ lastActivityMs: 597_000, uptimeMs: 600_000 });
+  // What the same wedged page reports at the sweep between two reloads: loaded five minutes
+  // ago, last data three seconds after it loaded.
+  const loadOnly = snapshot({ lastActivityMs: 297_000, uptimeMs: 300_000 });
+  const healthy = snapshot({ lastActivityMs: 5_000, uptimeMs: 600_000 });
+
+  it('stops reloading after maxReloads reloads that did not help, and says so once', () => {
+    const h = harness({ services: ['telegram'] });
+    for (let i = 0; i < DEFAULT_TUNING.maxReloads; i += 1) {
+      sweep(h, 'telegram', stale);
+      sweep(h, 'telegram', loadOnly);
+    }
+    expect(h.reloads).toEqual(['telegram', 'telegram', 'telegram']);
+    expect(h.givenUp).toEqual([]);
+
+    sweep(h, 'telegram', stale);
+    expect(h.reloads).toHaveLength(3);
+    expect(h.givenUp).toEqual([['telegram', true]]);
+    expect(h.logs.at(-1)).toMatch(/giving up on telegram: nothing received for 597s, and 3 reloads have not brought it back/);
+
+    const logged = h.logs.length;
+    sweep(h, 'telegram', stale);
+    sweep(h, 'telegram', null); // nor when the renderer stops answering
+    expect(h.reloads).toHaveLength(3);
+    expect(h.givenUp).toHaveLength(1);
+    expect(h.logs).toHaveLength(logged);
+  });
+
+  it('takes the flag down when the service starts receiving data again', () => {
+    const h = harness({ services: ['telegram'] });
+    for (let i = 0; i <= DEFAULT_TUNING.maxReloads; i += 1) sweep(h, 'telegram', stale);
+    expect(h.givenUp).toEqual([['telegram', true]]);
+
+    sweep(h, 'telegram', healthy);
+    expect(h.givenUp).toEqual([['telegram', true], ['telegram', false]]);
+    expect(h.logs.at(-1)).toMatch(/telegram is receiving data again/);
+
+    // A fresh start: it gets its full allowance of reloads again.
+    sweep(h, 'telegram', stale);
+    expect(h.reloads).toHaveLength(DEFAULT_TUNING.maxReloads + 1);
+  });
+
+  it('keeps counting through rounds that saw only load-time requests', () => {
+    // The point of `unconfirmed`: without it the loadOnly rounds above would each reset the
+    // count, and the monitor would reload the wedged page every ten minutes for ever.
+    const h = harness({ services: ['telegram'] });
+    sweep(h, 'telegram', stale);
+    sweep(h, 'telegram', loadOnly);
+    sweep(h, 'telegram', loadOnly);
+    sweep(h, 'telegram', stale);
+    expect(h.reloads).toHaveLength(2);
+  });
+
+  it('never gives up on a service that recovers after each reload', () => {
+    // A machine that sleeps a lot and wakes to a dead socket each time: every reload works,
+    // so none of them counts towards giving up.
+    const h = harness({ services: ['slack'] });
+    for (let i = 0; i < 10; i += 1) {
+      sweep(h, 'slack', stale);
+      sweep(h, 'slack', healthy);
+    }
+    expect(h.reloads).toHaveLength(10);
+    expect(h.givenUp).toEqual([]);
+  });
+
+  it('forgets a service that stopped, so its next page starts afresh', () => {
+    const h = harness({ services: ['telegram'] });
+    for (let i = 0; i <= DEFAULT_TUNING.maxReloads; i += 1) sweep(h, 'telegram', stale);
+    expect(h.givenUp).toEqual([['telegram', true]]);
+
+    h.monitor.forget('telegram');
+    sweep(h, 'telegram', stale);
+    expect(h.reloads).toHaveLength(DEFAULT_TUNING.maxReloads + 1);
+    // forget() is the caller clearing its own state; the monitor does not echo it back.
+    expect(h.givenUp).toEqual([['telegram', true]]);
   });
 });

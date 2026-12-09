@@ -77,6 +77,7 @@ function fakeView(startVisible: boolean) {
     loadUrl: (): void => {},
     reload: (): void => {},
     clearAndReload: async (): Promise<void> => {},
+    clearIndexedDbAndReload: async (): Promise<boolean> => false,
     ownsWebContents: (): boolean => false,
     dispose: (): void => {},
     get visible(): boolean { return visible; },

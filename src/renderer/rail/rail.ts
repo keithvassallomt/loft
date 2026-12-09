@@ -3,6 +3,14 @@
 type RailItem = import('../../main/railModel').RailItem;
 type RailState = import('../../main/railModel').RailState;
 type BubbleItem = import('../../main/railModel').BubbleItem;
+type ServiceProblem = import('../../main/railModel').ServiceProblem;
+
+// Read after the service's name, as the icon's tooltip and accessible label. A mark alone
+// says "something is wrong"; this says what, and what the user can do about it.
+const PROBLEM_TEXT: Record<ServiceProblem, string> = {
+  'not-connecting': "isn't receiving anything. Reloading it didn't help, so Loft has stopped trying.",
+  'unreadable-data': "can't read some of its saved data. If it isn't working, signing out and back in should fix it.",
+};
 
 const root = document.getElementById('rail')!;
 const slotLine = document.getElementById('slot')!;
@@ -107,8 +115,9 @@ function serviceButton(item: RailItem, iconEpoch: number): HTMLButtonElement {
   b.className = 'item';
   b.classList.toggle('active', item.active);
   b.classList.toggle('sleeping', item.sleeping);
-  b.title = item.displayName;
-  b.setAttribute('aria-label', item.displayName);
+  const label = item.problem ? `${item.displayName} ${PROBLEM_TEXT[item.problem]}` : item.displayName;
+  b.title = label;
+  b.setAttribute('aria-label', label);
   if (item.active) b.setAttribute('aria-current', 'page');
 
   // The real service logo, served by the loft://icon/<id> protocol registered in main; the
@@ -145,6 +154,13 @@ function serviceButton(item: RailItem, iconEpoch: number): HTMLButtonElement {
     b.append(m);
   }
   if (item.dnd) b.append(dndMark());
+  if (item.problem) {
+    const m = document.createElement('span');
+    m.className = 'mark problem';
+    m.setAttribute('aria-hidden', 'true'); // the label above already says it
+    m.textContent = '!';
+    b.append(m);
+  }
 
   b.dataset.id = item.id;
 

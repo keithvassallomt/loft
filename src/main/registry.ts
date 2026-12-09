@@ -26,15 +26,28 @@ export interface ServiceKind {
    * will use it.
    */
   serverRequired?: boolean;
+  /**
+   * Everything this app keeps in IndexedDB can be fetched again from its server, and its
+   * login lives elsewhere (cookies or localStorage). That is what lets Loft clear the
+   * IndexedDB of a service that can no longer read it and reload, with nothing lost but a
+   * cache (storageRepair.ts).
+   *
+   * Absent means no, and that is the safe default for a new kind. WhatsApp and Element
+   * keep their device's encryption identity in IndexedDB, so clearing it signs the device
+   * out and can cost message history. Messenger keeps end-to-end-encryption keys there.
+   * Telegram is verified from its own code: its session is `user_auth` and the
+   * `dcN_auth_key` entries in localStorage, and IndexedDB holds its cached app state.
+   */
+  indexedDbIsCache?: boolean;
 }
 
 export const KINDS: readonly ServiceKind[] = [
   { id: 'whatsapp', displayName: 'WhatsApp', url: 'https://web.whatsapp.com/', selfHosted: false, origins: ['https://web.whatsapp.com'] },
   { id: 'messenger', displayName: 'Messenger', url: 'https://www.facebook.com/messages/', selfHosted: false, origins: ['https://www.facebook.com'] },
-  { id: 'slack', displayName: 'Slack', url: 'https://app.slack.com/client/', selfHosted: false, origins: ['https://app.slack.com'], clearCachesOnStart: true },
-  { id: 'telegram', displayName: 'Telegram', url: 'https://web.telegram.org/a/', selfHosted: false, origins: ['https://web.telegram.org'] },
+  { id: 'slack', displayName: 'Slack', url: 'https://app.slack.com/client/', selfHosted: false, origins: ['https://app.slack.com'], clearCachesOnStart: true, indexedDbIsCache: true },
+  { id: 'telegram', displayName: 'Telegram', url: 'https://web.telegram.org/a/', selfHosted: false, origins: ['https://web.telegram.org'], indexedDbIsCache: true },
   { id: 'element', displayName: 'Element', url: 'https://app.element.io/', selfHosted: true, origins: ['https://app.element.io'] },
-  { id: 'talk', displayName: 'NextCloud Talk', url: 'https://example.invalid/', selfHosted: true, origins: [], appPath: '/apps/spreed/', serverRequired: true },
+  { id: 'talk', displayName: 'NextCloud Talk', url: 'https://example.invalid/', selfHosted: true, origins: [], appPath: '/apps/spreed/', serverRequired: true, indexedDbIsCache: true },
 ];
 
 export function listKinds(): readonly ServiceKind[] {

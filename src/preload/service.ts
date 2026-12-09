@@ -4,6 +4,7 @@ import { startDechrome } from './dechrome';
 import { startNotifyBridge } from './notify/bridge';
 import { startContextMenuBridge } from './contextMenu';
 import { startHealthTracker } from './health/tracker';
+import { watchIndexedDb } from './health/storage';
 import { startConversationWatch } from './conversation/watch';
 import { CONVERSATION_ADAPTERS } from './conversation/adapters';
 import { executePlan } from './conversation/open';
@@ -24,6 +25,11 @@ if (serviceId) {
   // Not keyed on the kind: the signal it watches (data arriving) is the same for all six.
   const health = startHealthTracker(window, document);
   ipcRenderer.on('service:health-ping', () => ipcRenderer.send('service:health', health.snapshot()));
+
+  // Saved data the app can no longer read back (an empty file left by a crash). Started
+  // here for the same reason as the tracker: IndexedDB.open has to be wrapped before the
+  // page opens its first database. Main decides whether to clear it (storageRepair.ts).
+  watchIndexedDb(window, () => ipcRenderer.send('service:storage-unreadable'));
 
   // `serviceId` here is the KIND — --loft-service carries the kind, never the instance id —
   // which is exactly what selects the adapter, the same way it selects the badge parser.

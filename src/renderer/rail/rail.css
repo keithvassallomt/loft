@@ -69,6 +69,18 @@ body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; }
 .mark.dnd .cut { stroke: var(--chip); stroke-width: 4.2; stroke-linecap: round; }
 .mark.dnd .slash { stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 
+/* A service Loft cannot fix by itself (see ServiceProblem). BOTTOM-LEFT, the one corner
+   left: unread is top-right, DND top-left, detached bottom-right. ORANGE, not red: red in
+   this rail means unread, and this means "look at me", not "you have messages". Ringed in
+   the rail's background like .mark.dnd, so it reads as a chip sitting on the icon. */
+.mark.problem {
+  bottom: -4px; left: -4px; right: auto;
+  width: 16px; height: 16px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: #ff9500; border: 2px solid #e5e5e7;
+  color: #fff; font: 800 10px/1 system-ui, sans-serif;
+}
+
 @media (prefers-color-scheme: dark) {
   #rail { background: #3d3d3f; border-right-color: #424245; }
   .item { background: #2d2d2f; border-color: #424245; }
@@ -83,6 +95,7 @@ body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; }
   /* Both follow the theme here, unlike .bubble .unread: the DND chip is grey rather than a
      fixed accent, so it needs lifting off the darker rail to stay visible. */
   .mark.dnd { --chip: #8e8e93; border-color: #3d3d3f; }
+  .mark.problem { background: #ff9f0a; border-color: #3d3d3f; }
 }
 
 /* Insertion indicator: where a dragged icon would land. Fixed-position so it is not a

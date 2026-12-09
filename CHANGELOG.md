@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Telegram, Slack and NextCloud Talk now recover on their own when a crash damages their saved data, instead of sitting on their loading screen.** If the computer crashes or is switched off at the wrong moment, a file one of these apps keeps its saved data in can be left empty. Every load after that failed to read it, so the app never finished starting, and nothing said why: one Telegram install sat on its loading screen for two weeks. Loft now notices the failed read, clears that app's saved data and reloads it. You stay signed in, and the app downloads your chats again. WhatsApp, Element and Messenger keep their encryption keys in the same place, so Loft never clears theirs on its own; it marks the service in the rail instead, and signing out and back in should fix it.
+- **Loft no longer reloads a broken service every ten minutes for ever, and now shows you which one it is.** When a service stops receiving anything, Loft reloads it. If reloading never helped, Loft kept doing it every ten minutes indefinitely, and the service simply looked quiet. Loft now stops after three tries and puts an orange **!** on the service's icon in the rail. Hover over the icon to see what is wrong. The mark goes away by itself once the service is receiving messages again.
+- **Loft no longer reloads a working Telegram after your computer wakes up.** After a wake, Loft checks that each service is still receiving messages and reloads any that has gone quiet. Telegram receives its messages in a background part of the page that Loft could not see, so it always looked quiet and was reloaded for nothing. Loft now counts what that background part hands to the page.
+
 ## [1.0.7] - 2026-11-16
 
 ### Fixed

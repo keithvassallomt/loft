@@ -116,8 +116,13 @@ export type HealthAction =
   | 'skip-draft'
   /** The page loaded moments ago; it has not had time to connect yet. */
   | 'skip-fresh'
-  /** Reloaded recently. The backstop against a reload loop against a dead network. */
+  /** Reloaded recently. Spaces reloads out; giving up altogether is the monitor's job. */
   | 'skip-cooldown'
+  /**
+   * Not stale, but no proof of life either: the only data this page ever received arrived
+   * while it was loading. Nothing to do yet, and NOT the same as healthy: see healthAction.
+   */
+  | 'unconfirmed'
   /** Receiving data. Nothing to do. */
   | 'healthy';
 
@@ -137,9 +142,10 @@ export interface HealthInput {
 export function healthAction(input: HealthInput): HealthAction {
   const { snapshot, audible, staleAfterMs, freshMs, now, lastReloadAt, cooldownMs } = input;
 
-  // Cooldown first, and ahead of everything including the unresponsive case: if a service
-  // is wedged for a reason a reload cannot fix (the network is down, the site is down), the
-  // monitor must give up rather than reload it every round forever.
+  // Cooldown first, and ahead of everything including the unresponsive case, so that no
+  // verdict can reload one service twice in quick succession. It only SPACES reloads out:
+  // a service wedged for a reason a reload cannot fix would still be reloaded once per
+  // cooldown for ever, which is why the monitor also gives up (maxReloads).
   if (lastReloadAt !== null && now - lastReloadAt < cooldownMs) return 'skip-cooldown';
   // A call is the one thing worth more than a fresh connection. Checked before the
   // no-answer case too — a page busy with WebRTC is exactly one that might miss a ping.
@@ -155,6 +161,15 @@ export function healthAction(input: HealthInput): HealthAction {
   // Nothing has EVER arrived, and the page is past its grace period — it never connected.
   if (snapshot.lastActivityMs === null) return 'reload';
   if (snapshot.lastActivityMs > staleAfterMs) return 'reload';
+
+  // Not stale. But a page wedged at its loading screen still fetched its own scripts and
+  // styles while it loaded, so a check a few minutes after a reload sees "recent" activity
+  // from a page that has never connected. Counting that as healthy would reset the
+  // give-up count after every reload, and the monitor would never give up on exactly the
+  // page it exists to give up on (measured: Telegram, wedged on unreadable IndexedDB data,
+  // reloaded every 10 minutes for two weeks). Only data that arrived after the fresh window
+  // is proof the connection works.
+  if (snapshot.uptimeMs - snapshot.lastActivityMs < freshMs) return 'unconfirmed';
   return 'healthy';
 }
 
@@ -166,6 +181,12 @@ export interface LivenessDeps {
   /** Is this service's page making sound (i.e. in a call)? */
   isAudible(id: string): boolean;
   reload(id: string): void;
+  /**
+   * The monitor has given up on a service (true), or it has started receiving data again
+   * (false). Main flags it in the rail: a service Loft has stopped reloading is broken in a
+   * way the user has to see, or it stays broken unnoticed.
+   */
+  setGivenUp(id: string, givenUp: boolean): void;
   /** Chromium's network state (`net.isOnline()`). */
   isOnline(): boolean;
   now(): number;
@@ -192,6 +213,12 @@ export interface LivenessTuning {
   freshMs: number;
   /** Minimum gap between two reloads of the same service. */
   cooldownMs: number;
+  /**
+   * Reloads in a row that may fail to bring a service back before the monitor stops
+   * reloading it. "In a row" means with no healthy verdict in between; an `unconfirmed`
+   * one does not count as healthy.
+   */
+  maxReloads: number;
   /** How often to sweep with no wake event at all. */
   sweepMs: number;
   /** How long to keep deferring a round while the network is still down, per wake. */
@@ -211,6 +238,11 @@ export const DEFAULT_TUNING: LivenessTuning = {
   staleAfterIdleMs: 6 * 60_000,
   freshMs: 30_000,
   cooldownMs: 5 * 60_000,
+  // Three tries spread over about half an hour (cooldown and sweep are both five minutes)
+  // outlasts any ordinary reconnect or brief site outage. Past that, more reloads only
+  // churn: a page that three fresh loads could not connect is broken in a way only the
+  // user can fix.
+  maxReloads: 3,
   sweepMs: 5 * 60_000,
   offlineRetryMs: 20_000,
   maxOfflineRetries: 15, // ~5 minutes of waiting for the network before giving up
@@ -225,6 +257,12 @@ export interface LivenessMonitor {
   report(id: string, snapshot: HealthSnapshot): void;
   /** Run a round now, skipping the grace period. Exposed for tests. */
   check(reason: WakeReason): void;
+  /**
+   * Drop everything held about a service: its reload count and any give-up. For a service
+   * that stopped (unloaded, quit, removed), whose next page starts with a clean slate.
+   * Does not call setGivenUp; the caller is already clearing its own state for the id.
+   */
+  forget(id: string): void;
 }
 
 /**
@@ -234,6 +272,13 @@ export interface LivenessMonitor {
  * Rounds do not overlap. A second wake while one is pending only restarts the grace timer,
  * so a burst of signals (powerMonitor resume AND the clock gap AND the network edge, which
  * is the normal case for one lid-open) costs exactly one round.
+ *
+ * It gives up. After `maxReloads` reloads with no healthy verdict in between, it stops
+ * reloading that service and reports it through setGivenUp, which main shows in the rail.
+ * Without this a service broken in a way a reload cannot fix (unreadable saved data, a
+ * logged-out session) is reloaded every cooldown for ever, and nothing tells the user.
+ * A given-up service is still pinged every round, so it recovers on its own the moment it
+ * receives data again, whether the user fixed it or the problem went away.
  */
 export function createLivenessMonitor(
   deps: LivenessDeps,
@@ -245,6 +290,10 @@ export function createLivenessMonitor(
   let offlineRetries = 0;
   let sweepTimer: unknown;
   const lastReload = new Map<string, number>();
+  // Reloads since the service was last confirmed healthy. Reset ONLY by a `healthy` verdict.
+  const failedReloads = new Map<string, number>();
+  // Services the monitor has stopped reloading. Left only by a `healthy` verdict or forget().
+  const givenUp = new Set<string>();
   let running = false;
 
   const clearPending = (): void => {
@@ -275,16 +324,35 @@ export function createLivenessMonitor(
         lastReloadAt: lastReload.get(id) ?? null,
         cooldownMs: tuning.cooldownMs,
       });
-      if (action === 'reload') {
-        lastReload.set(id, now);
+      if (action === 'healthy') {
+        failedReloads.delete(id);
+        if (givenUp.delete(id)) {
+          deps.log(`Liveness (${reason}): ${id} is receiving data again`);
+          deps.setGivenUp(id, false);
+        }
+      } else if (action === 'reload') {
+        // Already given up on, and already said so. Every round still pings it, so the
+        // moment it starts receiving data the `healthy` branch above takes the flag down.
+        if (givenUp.has(id)) continue;
         const why = snapshot === null
           ? 'no answer to the health ping'
           : snapshot.lastActivityMs === null
           ? 'nothing ever received'
           : `nothing received for ${Math.round(snapshot.lastActivityMs / 1000)}s`;
+        const failed = failedReloads.get(id) ?? 0;
+        if (failed >= tuning.maxReloads) {
+          givenUp.add(id);
+          deps.log(`Liveness (${reason}): giving up on ${id}: ${why}, and ${failed} reloads have not brought it back`);
+          deps.setGivenUp(id, true);
+          continue;
+        }
+        failedReloads.set(id, failed + 1);
+        lastReload.set(id, now);
         deps.log(`Liveness (${reason}): reloading ${id} — ${why}`);
         deps.reload(id);
-      } else if (action !== 'healthy') {
+      } else if (action !== 'unconfirmed') {
+        // `unconfirmed` is not a refusal, just nothing to do yet; logging it would add a
+        // line per sweep for every service reloaded in the last few minutes.
         deps.log(`Liveness (${reason}): leaving ${id} alone — ${action}`);
       }
     }
@@ -335,6 +403,11 @@ export function createLivenessMonitor(
 
   return {
     check,
+    forget(id): void {
+      lastReload.delete(id);
+      failedReloads.delete(id);
+      givenUp.delete(id);
+    },
     start(): void {
       if (running) return;
       running = true;

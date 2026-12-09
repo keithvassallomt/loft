@@ -6,7 +6,7 @@ import { computeLayout, RAIL_WIDTH, type Rect } from './layout';
 import { formatWindowTitle } from './serviceTitle';
 import { createServiceView, type ServiceView } from './serviceView';
 import type { ServiceHost } from './serviceHost';
-import { buildRailModel, buildRailState, nextActiveId, type RailItem } from './railModel';
+import { buildRailModel, buildRailState, nextActiveId, type RailItem, type ServiceProblem } from './railModel';
 import { computeGridLayout, type GridViewState } from './gridLayout';
 import {
   GRID_ID, remove as removeFromGrid, reseedFocus, services as gridServices, isActiveSelection,
@@ -102,6 +102,9 @@ export interface LoftWindowDeps {
   onPersisted?(): void;
   /** Live unread for a service, ungated (the rail model applies badgesEnabled itself). */
   badge(id: string): number;
+  /** Why a service needs the user's attention, if it does (see ServiceProblem). Ungated;
+   *  the rail model drops it for a sleeping service. */
+  problem(id: string): ServiceProblem | null;
   /** Conversation keys currently unread for a service; empty for a sleeping one. */
   unreadKeys(serviceId: string): ReadonlySet<string>;
   /** Monotonic icon cache-buster, bumped by main when any icon is re-deployed. Threaded into
@@ -268,6 +271,7 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
       loaded: (id) => views.has(id) || deps.loadedElsewhere(id),
       detached: deps.detached,
       badge: deps.badge,
+      problem: deps.problem,
       activeId: active,
       grid: deps.cfg.grid ?? null,
       iconEpoch: deps.iconEpoch(),
@@ -631,6 +635,7 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
         loadUrl: (u) => sv.loadUrl(u),
         reload: () => sv.reload(),
         clearAndReload: () => sv.clearAndReload(),
+        clearIndexedDbAndReload: () => sv.clearIndexedDbAndReload(),
         ownsWebContents: (wcId) => sv.ownsWebContents(wcId),
       };
       hosts.set(id, host);

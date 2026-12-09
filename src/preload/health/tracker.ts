@@ -9,11 +9,17 @@ import type { HealthSnapshot } from '../../shared/health';
  * here catches every socket the web app opens, exactly as the notify bridge already wraps
  * window.Notification.
  *
- * Two sources, because no single one covers all six apps:
- *   - **WebSocket messages** — WhatsApp, Slack, Telegram, Messenger. Sockets are invisible
- *     to resource timing, so without the wrapper those apps look permanently silent.
- *   - **Resource timing** — Element's /sync long-poll and Talk's polling are ordinary HTTP,
+ * Three sources, because no single one covers all six apps:
+ *   - **WebSocket messages**: WhatsApp, Slack, Messenger. Sockets are invisible to resource
+ *     timing, so without the wrapper those apps look permanently silent.
+ *   - **Resource timing**: Element's /sync long-poll and Talk's polling are ordinary HTTP,
  *     which never touches the WebSocket wrapper.
+ *   - **Messages from the page's Web Workers**: Telegram. Its MTProto socket
+ *     (`wss://zwsN.web.telegram.org/apiws`) is opened inside a dedicated worker, where
+ *     neither of the two above can see it: a preload cannot reach into a worker's global
+ *     scope. What the page CAN see is the worker handing it every update and every API
+ *     reply as a `message` event. Measured: before this, a working Telegram was reloaded
+ *     after nearly every wake because the tracker saw nothing for the whole round.
  *
  * Nothing here reads app-specific DOM or knows which service it is in. The obvious
  * alternative — scraping each app's own "Reconnecting…" banner — rots silently: a class
@@ -22,6 +28,7 @@ import type { HealthSnapshot } from '../../shared/health';
  */
 export interface TrackerWin {
   WebSocket?: unknown;
+  Worker?: unknown;
   PerformanceObserver?: unknown;
   navigator?: { onLine?: boolean };
 }
@@ -90,6 +97,34 @@ export function startHealthTracker(
       (win as { WebSocket?: unknown }).WebSocket = Wrapped;
     } catch {
       /* a frozen/readonly global — resource timing alone still covers the polling apps */
+    }
+  }
+
+  // --- Web Workers -------------------------------------------------------------
+  // A Proxy rather than a replacement function like the WebSocket wrapper above: the
+  // construct trap passes new.target through, so `class X extends Worker` still builds an X,
+  // and the constructor's prototype, statics and native-looking toString are untouched.
+  //
+  // The cost, accepted knowingly: a worker busy with something other than the network
+  // (Telegram renders animated stickers in workers) counts as activity too, so it can mask
+  // a dead connection for as long as it stays busy. Recognising which worker holds the
+  // socket by its script name would avoid that, but it is app-specific and rots silently,
+  // which is the failure this whole tracker is built to avoid.
+  const RealWorker = win.Worker as (new (...a: unknown[]) => Worker) | undefined;
+  if (typeof RealWorker === 'function') {
+    const Wrapped = new Proxy(RealWorker, {
+      construct(target, args, newTarget): object {
+        const worker = Reflect.construct(target, args, newTarget) as Worker;
+        // A listener on the Worker itself, never `onmessage`, so the page's own handler is
+        // untouched. Worker messages are delivered without start(), unlike a MessagePort's.
+        worker.addEventListener('message', touch);
+        return worker;
+      },
+    });
+    try {
+      (win as { Worker?: unknown }).Worker = Wrapped;
+    } catch {
+      /* a frozen/readonly global; the other two sources still run */
     }
   }
 

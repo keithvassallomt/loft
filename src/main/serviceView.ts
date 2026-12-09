@@ -9,6 +9,7 @@ import { configureSession } from './session';
 import { dechromeCssFor } from './dechromeCss';
 import { clampZoom } from './zoom';
 import { createStuckWatcher, clearServiceCaches, startInitialLoad } from './recovery';
+import { clearIndexedDb, originOf } from './storageRepair';
 import { classifyNavigation, classifyWindowOpen, isExternallyOpenable } from './links';
 
 /**
@@ -72,6 +73,10 @@ export interface ServiceView {
   reload(): void;
   /** Clear the service's caches (never cookies), then reload. */
   clearAndReload(): Promise<void>;
+  /** Clear the IndexedDB of the origin the page is on now (nothing else), then reload. Only
+   *  for a service whose IndexedDB is a cache; see storageRepair.ts. Resolves false, doing
+   *  nothing, when the page is on no real origin. */
+  clearIndexedDbAndReload(): Promise<boolean>;
   /** True if the id belongs to this service's view or its recovery overlay. */
   ownsWebContents(id: number): boolean;
   /** Tear down the stuck watcher and any overlay. Call from the host's 'closed'. */
@@ -398,6 +403,17 @@ export function createServiceView(def: ServiceInstance, cfg: LoftConfig): Servic
     clearAndReload: async () => {
       await clearServiceCaches(ses);
       api.reload();
+    },
+    // The origin comes from the view's own URL, never from the page's message, so a page
+    // cannot point this at another origin's data in the same partition.
+    clearIndexedDbAndReload: async () => {
+      const wc = serviceView.webContents;
+      if (wc.isDestroyed()) return false;
+      const origin = originOf(wc.getURL());
+      if (!origin) return false;
+      await clearIndexedDb(ses, origin);
+      api.reload();
+      return true;
     },
     ownsWebContents: (id) =>
       serviceView.webContents.id === id || recoveryView?.webContents.id === id,
