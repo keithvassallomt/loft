@@ -1,5 +1,5 @@
-// Keep in step with the Chromium major that Electron bundles (Electron 43 → Chromium 150).
-export const CHROME_VERSION = '150.0.7871.100';
+// Keep in step with the Chromium major that Electron bundles (Electron 45 → Chromium 156).
+export const CHROME_VERSION = '156.0.8078.129';
 
 export function chromeUserAgent(version: string = CHROME_VERSION): string {
   return (

@@ -41,23 +41,23 @@
     },
     {
         "type": "archive",
-        "url": "https://www.electronjs.org/headers/v43.1.0/node-v43.1.0-headers.tar.gz",
+        "url": "https://www.electronjs.org/headers/v45.6.2/node-v45.6.2-headers.tar.gz",
         "strip-components": 1,
-        "sha256": "853b5fc3dbfce157889f6bcffd2dc413e374db53d3e9c256188e88de759ddeda",
-        "dest": "flatpak-node/cache/node-gyp/43.1.0"
+        "sha256": "99ae2c6080c5a0be0fc83b87d5e1385420c20ce5c8a10155c2aa5ed32f0cdb8d",
+        "dest": "flatpak-node/cache/node-gyp/45.6.2"
     },
     {
         "type": "file",
-        "url": "https://github.com/electron/electron/releases/download/v43.1.0/SHASUMS256.txt",
-        "sha256": "5750c4c4964f9febf50a03a69a54b2a671e0a6520c3ea6b4500081d32cf53f13",
-        "dest-filename": "SHASUMS256.txt-43.1.0",
+        "url": "https://github.com/electron/electron/releases/download/v45.6.2/SHASUMS256.txt",
+        "sha256": "f3317c5a796cd8ad4e8e14353ffd62ef807bf269c84a410771e006f75db12ded",
+        "dest-filename": "SHASUMS256.txt-45.6.2",
         "dest": "flatpak-node/cache/electron"
     },
     {
         "type": "file",
-        "url": "https://github.com/electron/electron/releases/download/v43.1.0/electron-v43.1.0-linux-arm64.zip",
-        "sha256": "78799ae4fdc7969acb152aa0f33f39bd5eaca2de3eafe817a13487b872abe43c",
-        "dest-filename": "electron-v43.1.0-linux-arm64.zip",
+        "url": "https://github.com/electron/electron/releases/download/v45.6.2/electron-v45.6.2-linux-arm64.zip",
+        "sha256": "d2435015db705c1a464ed696937704d2c4b70b0c489e170b739f79012fbc9f40",
+        "dest-filename": "electron-v45.6.2-linux-arm64.zip",
         "dest": "flatpak-node/cache/electron",
         "only-arches": [
             "aarch64"
@@ -65,19 +65,9 @@
     },
     {
         "type": "file",
-        "url": "https://github.com/electron/electron/releases/download/v43.1.0/electron-v43.1.0-linux-armv7l.zip",
-        "sha256": "1f32ac165dd1d01f1dcb8bfb881503369c7b739dd292034ef61e2ea75b852a2c",
-        "dest-filename": "electron-v43.1.0-linux-armv7l.zip",
-        "dest": "flatpak-node/cache/electron",
-        "only-arches": [
-            "arm"
-        ]
-    },
-    {
-        "type": "file",
-        "url": "https://github.com/electron/electron/releases/download/v43.1.0/electron-v43.1.0-linux-x64.zip",
-        "sha256": "be56b5b8451bda585b56e6a6a67757da2cb7ead59f036b6000431a51c0e0c79b",
-        "dest-filename": "electron-v43.1.0-linux-x64.zip",
+        "url": "https://github.com/electron/electron/releases/download/v45.6.2/electron-v45.6.2-linux-x64.zip",
+        "sha256": "4beccc1630912fadb849df005f950a19c521d2f4bac5be0627e3c70d665d0203",
+        "dest-filename": "electron-v45.6.2-linux-x64.zip",
         "dest": "flatpak-node/cache/electron",
         "only-arches": [
             "x86_64"
@@ -1625,10 +1615,10 @@
     },
     {
         "type": "file",
-        "url": "https://registry.npmjs.org/electron/-/electron-43.1.0.tgz",
-        "sha512": "0cf7f1a502dde0d2f7049f030716007e62d428a7ac179471f5d431e45c9ccc03fc6e138f49c8c7138f0602b55e5eeebc2e501a8a7bb092641342f759c2920801",
-        "dest-filename": "f1a502dde0d2f7049f030716007e62d428a7ac179471f5d431e45c9ccc03fc6e138f49c8c7138f0602b55e5eeebc2e501a8a7bb092641342f759c2920801",
-        "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/0c/f7"
+        "url": "https://registry.npmjs.org/electron/-/electron-45.6.2.tgz",
+        "sha512": "9fa36b96ca58facbb6801dcd958405ed5935327d097bcf1e1fd71c53221a031a768f9270985933427d0f9b0eab3f024e0f4b45a53409a6cf04e5f66fd9b6ee84",
+        "dest-filename": "6b96ca58facbb6801dcd958405ed5935327d097bcf1e1fd71c53221a031a768f9270985933427d0f9b0eab3f024e0f4b45a53409a6cf04e5f66fd9b6ee84",
+        "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/9f/a3"
     },
     {
         "type": "file",
@@ -4069,7 +4059,7 @@
         "type": "inline",
         "contents": "11",
         "dest-filename": "installVersion",
-        "dest": "flatpak-node/cache/node-gyp/43.1.0"
+        "dest": "flatpak-node/cache/node-gyp/45.6.2"
     },
     {
         "type": "inline",
@@ -4727,12 +4717,6 @@
     },
     {
         "type": "inline",
-        "contents": "3fe72eb989c03549b8853176c68cf5b9b0002043\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/electron/-/electron-43.1.0.tgz\", \"integrity\": \"sha512-DPfxpQLd4NL3BJ8DBxYAfmLUKKesF5Rx9dQx5FyczAP8bhOPScjHE48GArVeXu68LlAainuwkmQTQvdZwpIIAQ==\", \"time\": 0, \"size\": 193061, \"metadata\": {\"url\": \"https://registry.npmjs.org/electron/-/electron-43.1.0.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
-        "dest-filename": "c4d26e0db95cdac148d8105e78dd0790f7559e9d4a5aee94d52293da5896",
-        "dest": "flatpak-node/npm-cache/_cacache/index-v5/28/0c"
-    },
-    {
-        "type": "inline",
         "contents": "404631371bc60fc5d707e0ffaf61fe52063a5ae5\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/postject/-/postject-1.0.0-alpha.6.tgz\", \"integrity\": \"sha512-b9Eb8h2eVqNE8edvKdwqkrY6O7kAwmI8kcnBv1NScolYJbo59XUF0noFq+lxbC1yN20bmC0WBEbDC5H/7ASb0A==\", \"time\": 0, \"size\": 1405830, \"metadata\": {\"url\": \"https://registry.npmjs.org/postject/-/postject-1.0.0-alpha.6.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
         "dest-filename": "b559813de222517cdc12c45caa1fb240556f92e0352186fda7288d31cfb8",
         "dest": "flatpak-node/npm-cache/_cacache/index-v5/bd/aa"
@@ -5348,6 +5332,12 @@
         "contents": "725625676c79b1a85d648e98e3acb275dc553491\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/bytestreamjs/-/bytestreamjs-2.0.1.tgz\", \"integrity\": \"sha512-U1Z/ob71V/bXfVABvNr/Kumf5VyeQRBEm6Txb0PQ6S7V5GpBM3w4Cbqz/xPDicR5tN0uvDifng8C+5qECeGwyQ==\", \"time\": 0, \"size\": 18233, \"metadata\": {\"url\": \"https://registry.npmjs.org/bytestreamjs/-/bytestreamjs-2.0.1.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
         "dest-filename": "f89fcccccf7642d9d99bde52fc8902caf354dc36c2997ba70b5b6eb67c02",
         "dest": "flatpak-node/npm-cache/_cacache/index-v5/fa/6e"
+    },
+    {
+        "type": "inline",
+        "contents": "7295d3c9093b0db2883187962de69501a0927325\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/electron/-/electron-45.6.2.tgz\", \"integrity\": \"sha512-n6NrlspY+su2gB3NlYQF7Vk1Mn0Je88eH9ccUyIaAxp2j5JwmFkzQn0Pmw6rPwJOD0tFpTQJps8E5fZv2bbuhA==\", \"time\": 0, \"size\": 210821, \"metadata\": {\"url\": \"https://registry.npmjs.org/electron/-/electron-45.6.2.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
+        "dest-filename": "e97f956d08662e5780ef4cee2f9591a9ad0f117f813f6da93e2cf9f875a5",
+        "dest": "flatpak-node/npm-cache/_cacache/index-v5/fb/be"
     },
     {
         "type": "inline",
@@ -7125,16 +7115,16 @@
     {
         "type": "shell",
         "commands": [
-            "mkdir -p \"a791fa12f2db1c58c084ec41c5caf1ac518de84788ba857a6bebef2fe9349ed3\"",
-            "ln -s \"../SHASUMS256.txt-43.1.0\" \"a791fa12f2db1c58c084ec41c5caf1ac518de84788ba857a6bebef2fe9349ed3/SHASUMS256.txt\""
+            "mkdir -p \"8516b7c03195ed3248bad90b38eb4d5d83754c110f9e25bd54db17c0d4a3531f\"",
+            "ln -s \"../SHASUMS256.txt-45.6.2\" \"8516b7c03195ed3248bad90b38eb4d5d83754c110f9e25bd54db17c0d4a3531f/SHASUMS256.txt\""
         ],
         "dest": "flatpak-node/cache/electron"
     },
     {
         "type": "shell",
         "commands": [
-            "mkdir -p \"a791fa12f2db1c58c084ec41c5caf1ac518de84788ba857a6bebef2fe9349ed3\"",
-            "ln -s \"../electron-v43.1.0-linux-arm64.zip\" \"a791fa12f2db1c58c084ec41c5caf1ac518de84788ba857a6bebef2fe9349ed3/electron-v43.1.0-linux-arm64.zip\""
+            "mkdir -p \"8516b7c03195ed3248bad90b38eb4d5d83754c110f9e25bd54db17c0d4a3531f\"",
+            "ln -s \"../electron-v45.6.2-linux-arm64.zip\" \"8516b7c03195ed3248bad90b38eb4d5d83754c110f9e25bd54db17c0d4a3531f/electron-v45.6.2-linux-arm64.zip\""
         ],
         "dest": "flatpak-node/cache/electron",
         "only-arches": [
@@ -7144,19 +7134,8 @@
     {
         "type": "shell",
         "commands": [
-            "mkdir -p \"a791fa12f2db1c58c084ec41c5caf1ac518de84788ba857a6bebef2fe9349ed3\"",
-            "ln -s \"../electron-v43.1.0-linux-armv7l.zip\" \"a791fa12f2db1c58c084ec41c5caf1ac518de84788ba857a6bebef2fe9349ed3/electron-v43.1.0-linux-armv7l.zip\""
-        ],
-        "dest": "flatpak-node/cache/electron",
-        "only-arches": [
-            "arm"
-        ]
-    },
-    {
-        "type": "shell",
-        "commands": [
-            "mkdir -p \"a791fa12f2db1c58c084ec41c5caf1ac518de84788ba857a6bebef2fe9349ed3\"",
-            "ln -s \"../electron-v43.1.0-linux-x64.zip\" \"a791fa12f2db1c58c084ec41c5caf1ac518de84788ba857a6bebef2fe9349ed3/electron-v43.1.0-linux-x64.zip\""
+            "mkdir -p \"8516b7c03195ed3248bad90b38eb4d5d83754c110f9e25bd54db17c0d4a3531f\"",
+            "ln -s \"../electron-v45.6.2-linux-x64.zip\" \"8516b7c03195ed3248bad90b38eb4d5d83754c110f9e25bd54db17c0d4a3531f/electron-v45.6.2-linux-x64.zip\""
         ],
         "dest": "flatpak-node/cache/electron",
         "only-arches": [
@@ -7214,8 +7193,8 @@
     {
         "type": "shell",
         "commands": [
-            "mkdir -p \"httpsgithub.comelectronelectronreleasesdownloadv43.1.0electron-v43.1.0-linux-arm64.zip\"",
-            "ln -s \"../electron-v43.1.0-linux-arm64.zip\" \"httpsgithub.comelectronelectronreleasesdownloadv43.1.0electron-v43.1.0-linux-arm64.zip/electron-v43.1.0-linux-arm64.zip\""
+            "mkdir -p \"httpsgithub.comelectronelectronreleasesdownloadv45.6.2electron-v45.6.2-linux-arm64.zip\"",
+            "ln -s \"../electron-v45.6.2-linux-arm64.zip\" \"httpsgithub.comelectronelectronreleasesdownloadv45.6.2electron-v45.6.2-linux-arm64.zip/electron-v45.6.2-linux-arm64.zip\""
         ],
         "dest": "flatpak-node/cache/electron",
         "only-arches": [
@@ -7225,19 +7204,8 @@
     {
         "type": "shell",
         "commands": [
-            "mkdir -p \"httpsgithub.comelectronelectronreleasesdownloadv43.1.0electron-v43.1.0-linux-armv7l.zip\"",
-            "ln -s \"../electron-v43.1.0-linux-armv7l.zip\" \"httpsgithub.comelectronelectronreleasesdownloadv43.1.0electron-v43.1.0-linux-armv7l.zip/electron-v43.1.0-linux-armv7l.zip\""
-        ],
-        "dest": "flatpak-node/cache/electron",
-        "only-arches": [
-            "arm"
-        ]
-    },
-    {
-        "type": "shell",
-        "commands": [
-            "mkdir -p \"httpsgithub.comelectronelectronreleasesdownloadv43.1.0electron-v43.1.0-linux-x64.zip\"",
-            "ln -s \"../electron-v43.1.0-linux-x64.zip\" \"httpsgithub.comelectronelectronreleasesdownloadv43.1.0electron-v43.1.0-linux-x64.zip/electron-v43.1.0-linux-x64.zip\""
+            "mkdir -p \"httpsgithub.comelectronelectronreleasesdownloadv45.6.2electron-v45.6.2-linux-x64.zip\"",
+            "ln -s \"../electron-v45.6.2-linux-x64.zip\" \"httpsgithub.comelectronelectronreleasesdownloadv45.6.2electron-v45.6.2-linux-x64.zip/electron-v45.6.2-linux-x64.zip\""
         ],
         "dest": "flatpak-node/cache/electron",
         "only-arches": [

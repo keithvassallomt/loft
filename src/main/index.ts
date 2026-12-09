@@ -77,8 +77,7 @@ app.setAppUserModelId('chat.loft.Loft');
 // window, not its own decorated window), so the default Electron menu bar is just empty
 // chrome with nowhere to render.
 Menu.setApplicationMenu(null);
-// Before 'ready', or Chromium never sees it. Without this a file dragged in from the desktop
-// arrives in the Flatpak as an unreadable host path (see chromiumFeatures.ts).
+// Before 'ready', or Chromium never sees it (see chromiumFeatures.ts for what it turns on).
 enableChromiumFeatures(app.commandLine);
 
 const dataHome = process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share');

@@ -35,7 +35,7 @@ Verified against `flatpak remote-ls flathub` and
 | SDK | `org.freedesktop.Sdk//25.08` | |
 | Base app | `org.electronjs.Electron2.BaseApp//25.08` | Provides `zypak-wrapper` + Chromium's shared libs; must match the runtime branch. |
 | Node SDK extension | `org.freedesktop.Sdk.Extension.node22//25.08` | Build-time only (tsc/esbuild/vite). node22 matches the host toolchain (Node 22, npm 10) that produced the lockfile. |
-| Electron (app) | `43.1.0` | Resolved from `electron/node_modules/electron/package.json`. The app **bundles its own** Electron binary (from `generated-sources.json`); the base app only supplies zypak + libraries. |
+| Electron (app) | `45.6.2` | Resolved from `electron/node_modules/electron/package.json`. The app **bundles its own** Electron binary (from `generated-sources.json`); the base app only supplies zypak + libraries. |
 
 **On 25.08 since 1.0.1.** Both branches form a mutually consistent set on
 Flathub (runtime + sdk + `Electron2.BaseApp` + `Sdk.Extension.node22` exist on
@@ -80,7 +80,7 @@ flatpak-node-generator npm package-lock.json \
 
 This produces ~1100 sources: the full npm `_cacache` (every lockfile tarball,
 for **all** arches thanks to `lockfileVersion 3` listing every optional per-arch
-package), the Electron prebuilt binary zips for `x64`/`arm64`/`armv7l`, the
+package), the Electron prebuilt binary zips for `x64`/`arm64` (Electron 45 ships no `armv7l`), the
 matching `SHASUMS256.txt`, the Electron node headers, and small setup scripts
 that pre-seed the caches. Because the arm64 tarballs are captured too, the same
 `generated-sources.json` builds on FriendlyHub for both **x86_64 and aarch64**.
@@ -88,12 +88,12 @@ that pre-seed the caches. Because the arm64 tarballs are captured too, the same
 ### How the offline Electron binary works
 
 The finicky part of an offline Electron build is getting the prebuilt
-`electron-v43.1.0-linux-<arch>.zip` (~220 MB, normally fetched from GitHub) in
+`electron-v45.6.2-linux-<arch>.zip` (~220 MB, normally fetched from GitHub) in
 place without network. We do **not** need `ELECTRON_SKIP_BINARY_DOWNLOAD` or any
-manual zip sourcing — but there are two Electron-43-specific gotchas the manifest
+manual zip sourcing, but there are two Electron gotchas the manifest
 handles explicitly:
 
-**1. Electron 43 has no `postinstall`.** Older Electron packages ran
+**1. Electron has no `postinstall` (since 43).** Older Electron packages ran
 `node install.js` from a `postinstall` script, so `npm ci` extracted the binary.
 Electron 43 removed that: its `node_modules/electron/index.js` downloads the
 binary **lazily on the first `require('electron')`** instead. Nothing in
@@ -111,8 +111,8 @@ step:
 root from `$XDG_CACHE_HOME/electron`. The canonical generator pre-builds that
 `@electron/get` cache under `flatpak-node/cache/electron/` in **both** the
 sha256-keyed layout (`@electron/get` v5 computes
-`sha256("https://github.com/electron/electron/releases/download/v43.1.0")` =
-`a791fa12…`) and the URL-sanitised layout (older `@electron/get`), so the lookup
+`sha256("https://github.com/electron/electron/releases/download/v45.6.2")` =
+`8516b7c0…`) and the URL-sanitised layout (older `@electron/get`), so the lookup
 hits regardless of the exact `@electron/get` version. With
 `XDG_CACHE_HOME=…/flatpak-node/cache` set, `install.js` finds the cached zip,
 verifies it against the bundled `checksums.json`, and unpacks it into

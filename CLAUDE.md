@@ -148,7 +148,7 @@ The Talk window is also de-chromed for an app feel (`src/main/dechromeCss.ts`, g
 ## Tech Stack
 
 - **Language**: TypeScript (entire application — main process, preloads, and renderer)
-- **App runtime**: Electron 43 (bundles Chromium; no external browser dependency)
+- **App runtime**: Electron 45 (bundles Chromium 156; no external browser dependency)
 - **Hub UI**: Svelte 5 (runes) + Vite
 - **D-Bus**: `dbus-next` (hand-rolled SNI tray, `org.freedesktop.Notifications` client, `chat.loft.Loft` service, GNOME Shell helper/KWin clients — no native/C dependencies)
 - **Packaging**: `electron-builder` (deb/rpm/AppImage) + a hand-written `flatpak-builder` manifest (Flatpak)

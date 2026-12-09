@@ -27,15 +27,25 @@ describe('mergeFeatureList', () => {
 });
 
 describe('enableChromiumFeatures', () => {
-  it('turns on the file-transfer portal so dropped files are readable inside the Flatpak', () => {
-    expect(LOFT_ENABLED_FEATURES).toContain('XdgFileTransferPortal');
+  it('no longer needs the file-transfer portal flag: Chromium 156 has it on by default', () => {
+    expect(LOFT_ENABLED_FEATURES).not.toContain('XdgFileTransferPortal');
+  });
+  it('appends the given features', () => {
     const cl = fakeCommandLine();
-    enableChromiumFeatures(cl);
-    expect(cl.switches.get('enable-features')).toBe('XdgFileTransferPortal');
+    enableChromiumFeatures(cl, ['WebRtcPipeWireCamera']);
+    expect(cl.switches.get('enable-features')).toBe('WebRtcPipeWireCamera');
   });
   it('preserves an --enable-features passed on the command line', () => {
-    const cl = fakeCommandLine('WebRtcPipeWireCamera');
-    enableChromiumFeatures(cl);
-    expect(cl.switches.get('enable-features')).toBe('WebRtcPipeWireCamera,XdgFileTransferPortal');
+    const cl = fakeCommandLine('X');
+    enableChromiumFeatures(cl, ['WebRtcPipeWireCamera']);
+    expect(cl.switches.get('enable-features')).toBe('X,WebRtcPipeWireCamera');
+  });
+  it('leaves the command line untouched when there is nothing to add', () => {
+    const untouched = fakeCommandLine();
+    enableChromiumFeatures(untouched, []);
+    expect(untouched.switches.has('enable-features')).toBe(false);
+    const passed = fakeCommandLine('X');
+    enableChromiumFeatures(passed, []);
+    expect(passed.switches.get('enable-features')).toBe('X');
   });
 });

@@ -36,8 +36,9 @@ finish-args:
   #     WONTFIX; upstream's answer was the Camera portal instead.
   #   * The Camera portal is not usable here yet. Chromium only takes that path behind
   #     the WebRtcPipeWireCamera feature, which is FEATURE_DISABLED_BY_DEFAULT in the
-  #     Chromium 150 that Electron 43 ships (expiry milestone 160 — upstream cites "no
-  #     test coverage yet", and it regressed fully in M127 and again in M131). The code
+  #     Chromium 156 that Electron 45 ships (re-checked at 156.0.8078.129, 2026-12-09; it
+  #     was off in 150 too, with expiry milestone 160: upstream cites "no test coverage
+  #     yet", and it regressed fully in M127 and again in M131). The code
   #     IS compiled into our binary (strings on node_modules/electron/dist/electron finds
   #     WebRtcPipeWireCamera, org.freedesktop.portal.Camera, OpenPipeWireRemote,
   #     AccessCamera) — it is simply switched off.
@@ -124,11 +125,11 @@ modules:
       # Clean, reproducible install straight from the offline cache (every npm
       # tarball is seeded into flatpak-node/npm-cache by generated-sources.json).
       - npm ci --offline
-      # Electron 43 has NO postinstall: its index.js downloads the prebuilt
+      # Electron has NO postinstall (since 43): its index.js downloads the prebuilt
       # binary lazily on the first `require('electron')`. Nothing in the build
       # below (tsc/esbuild/vite, all with electron marked external) requires
       # electron, so npm ci alone never materialises the binary. Run the
-      # installer explicitly: it resolves electron-v43…-linux-<arch>.zip from the
+      # installer explicitly: it resolves electron-v45…-linux-<arch>.zip from the
       # seeded @electron/get cache ($XDG_CACHE_HOME/electron, populated by
       # generated-sources.json) with no network and unpacks it into
       # node_modules/electron/dist/ (also writing path.txt).

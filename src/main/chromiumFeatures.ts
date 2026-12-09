@@ -1,25 +1,16 @@
 /**
- * Chromium features Loft turns on that the bundled Chromium leaves off.
+ * Chromium features Loft turns on that the bundled Chromium leaves off. Empty at present, kept
+ * because the Flatpak manifest names this list as where `WebRtcPipeWireCamera` goes once the
+ * camera portal path has been tested (see chat.loft.Loft.yml).
  *
- * XdgFileTransferPortal: lets a file dragged in from the desktop reach a web app inside the
- * Flatpak. The drag source (Nautilus, Dolphin, ...) offers two things: the file's real path,
- * and a key for the file-transfer portal. The sandbox cannot read the real path unless Loft
- * holds a filesystem grant covering it, and it deliberately holds none. The key, though,
- * resolves through org.freedesktop.portal.Documents to a /run/user/<uid>/doc/... copy the
- * sandbox CAN read.
- *
- * Chromium 150 (Electron 43) fetches that key and then throws it away, because the code that
- * resolves it sits behind this feature and the feature is off by default there. The page is
- * handed the unreadable host path instead: a zero-size File with no file-system entry, which
- * Slack reports as "a type of file not supported by Slack" (measured 2026-11-16, Hyprland +
- * Nautilus, dropping from ~/Downloads). The attach button was never affected, because the
- * file chooser goes through a portal of its own.
- *
- * Upstream switched it on by default in Chromium 151 (chromium/src d6053371a1, 2026-06-24),
- * so this entry can be dropped once Electron ships 151 or later. It is harmless outside a
- * sandbox: for an unsandboxed caller the portal simply returns the original paths.
+ * It used to hold XdgFileTransferPortal, without which a file dragged in from the desktop
+ * reached a web app inside the Flatpak as an unreadable host path: a zero-size File that Slack
+ * reported as "a type of file not supported by Slack" (measured 2026-11-16, Hyprland +
+ * Nautilus). Chromium 150 (Electron 43) shipped that feature off; Chromium 151 switched it on
+ * by default (chromium/src d6053371a1) and Electron 45 ships 156, so the entry went. Going
+ * back to an Electron older than 45 means putting it back.
  */
-export const LOFT_ENABLED_FEATURES: readonly string[] = ['XdgFileTransferPortal'];
+export const LOFT_ENABLED_FEATURES: readonly string[] = [];
 
 /** Adds `add` to a comma-separated --enable-features value, keeping whatever was there. */
 export function mergeFeatureList(existing: string, add: readonly string[]): string {
@@ -43,5 +34,6 @@ export function enableChromiumFeatures(
   commandLine: FeatureCommandLine,
   features: readonly string[] = LOFT_ENABLED_FEATURES,
 ): void {
+  if (features.length === 0) return;
   commandLine.appendSwitch('enable-features', mergeFeatureList(commandLine.getSwitchValue('enable-features'), features));
 }
