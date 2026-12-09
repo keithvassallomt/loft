@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-09
+
 ### Fixed
 
 - **Element no longer warns that your browser is unsupported.** Element checks how new the browser engine it runs in is, and recent Element releases ask for a newer one than Loft carried, so after signing in it warned that the browser was unsupported and some features might not work. Loft now runs on Electron 45, whose browser engine (Chromium 156) is new enough. The update also brings the engine's security fixes since the previous version.

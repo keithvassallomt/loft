@@ -82,6 +82,19 @@
   </screenshots>
 
   <releases>
+    <release version="1.1.0" date="2026-12-09">
+      <description>
+        <p>
+          Loft moves to a newer browser engine, and services that stop working now repair themselves or tell you, instead of reloading in silence.
+        </p>
+        <ul>
+          <li>Element no longer warns that your browser is unsupported. Recent Element releases ask for a newer browser engine than Loft carried. Loft now runs on Electron 45, whose browser engine (Chromium 156) is new enough, and which brings the engine's security fixes along with it.</li>
+          <li>Telegram, Slack and NextCloud Talk now recover on their own when a crash damages their saved data. A crash or a forced power-off can leave one of the files these apps keep their data in empty, after which the app never finished loading. Loft now notices, clears that app's saved data and reloads it, and you stay signed in. WhatsApp, Element and Messenger keep their encryption keys in the same place, so Loft never clears theirs; it marks the service in the rail instead, and signing out and back in should fix it.</li>
+          <li>Loft no longer reloads a broken service every ten minutes for ever. It now stops after three tries and puts an orange mark on the service's icon in the rail, which goes away by itself once the service is receiving messages again.</li>
+          <li>Loft no longer reloads a working Telegram after your computer wakes up. Telegram receives its messages in a background part of the page that Loft could not see, so it always looked quiet. Loft now counts what that background part hands to the page.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.7" date="2026-11-16">
       <description>
         <p>
