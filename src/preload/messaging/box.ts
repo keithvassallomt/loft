@@ -17,6 +17,8 @@ export interface Editor {
   read(box: Element): string | null;
   /** Delete what is selected. */
   erase(box: HTMLElement, win: Win): void;
+  /** Add text at the end, for an editor that would change what is pasted. */
+  insert?(box: HTMLElement, text: string, win: Win): void;
 }
 
 type Sleep = JobContext['sleep'];
@@ -72,5 +74,5 @@ export async function takeBack(box: HTMLElement, text: string, editor: Editor, w
     console.error('Loft messaging: could not empty the message box');
     return;
   }
-  if (theirs) paste(box, theirs, win);
+  if (theirs) (editor.insert ?? paste)(box, theirs, win);
 }

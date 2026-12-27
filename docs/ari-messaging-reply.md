@@ -5,9 +5,9 @@ From Loft to the Ari project, 27 December 2026. This answers
 
 **Status:** Ari accepted all of this on 27 December 2026, so the interface below is agreed. Two
 points that came up afterwards are at the end, after the results of the hidden-window trial. The
-switch, pairing and D-Bus interface are built, and so are `Find`, `Compose` and `Send` for WhatsApp and
-Element. Keith has tried both over D-Bus from a paired terminal, and they work. None of it is
-released.
+switch, pairing and D-Bus interface are built, and so are `Find`, `Compose` and `Send` for WhatsApp,
+Element, Messenger and Telegram. Keith has tried all four over D-Bus from a paired terminal, and they
+work. None of it is released.
 
 What follows comes from reading Loft 1.1.0's code, not from trying any of this on live pages,
 unless it says otherwise.
@@ -335,6 +335,31 @@ took between 1.3 and 1.8 seconds.
   seen, and the user no longer sees them as unread. Ari may want to mention this, so that the user
   doesn't miss a message. A `Send` that failed left them unread in our test.
 - **Nobody gets mentioned.** "@Gail" in the text arrives as plain text, in groups too.
+
+## How Telegram differs
+
+Loft sends through the part of Telegram's page that talks to its server, so it doesn't open the chat or
+type anything. We tested it on 27 December 2026, only in Keith's own Saved Messages, with the window
+hidden. Each message arrived once, word for word. `Send` returned in about 0.5 seconds with the server's
+confirmation. Chats with other people take the same route, but we haven't tried one.
+
+- **Drafts and typing are never in the way.** `Send` doesn't return `DraftInTheWay` or `Busy` for Telegram.
+  `Compose` still can.
+- **Groups are refused for now.** `Find` lists them, but `Compose` and `Send` return `Failed`, because we had
+  none to test in.
+- **Channels aren't listed,** because a message there goes to every subscriber.
+- **The user's chat with themselves** is always called "Saved Messages", in English, whatever language Telegram
+  is in. "Note to self" won't find it.
+- **People can choose their own names.** The title is the name the user saved, or for anyone they haven't saved,
+  the name that person chose. As with Element, reading the title back matters.
+- **`detail`** is the person's username, such as "@gail", or "8 members" for a group. Some people have no
+  username.
+- **`complete` is usually true.** Loft reads the whole list, except archived chats.
+- **A new chat can take 20 seconds to show up in `Find`.** Telegram limits how often its list can be read, so Loft
+  reuses one for that long.
+- **`Unconfirmed` can mean "still trying",** as with Element: over a frozen connection, the message arrived once
+  the connection came back.
+- **Formatting isn't applied.** `*word*` arrives exactly like that.
 
 ## Two points for Ari
 
