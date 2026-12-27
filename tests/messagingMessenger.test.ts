@@ -391,6 +391,9 @@ describe('list', () => {
     expect(await errorOf(list(context({ check: outOfTime })))).toBe('NotSignedIn');
     fakeMessenger([], { user: '0' });
     expect(await errorOf(list(context({ check: outOfTime })))).toBe('NotSignedIn');
+    // Measured: for a browser it knows, Facebook offers "Continue" and has no password box.
+    document.body.innerHTML = '<div role="main"><div role="button">Continue</div></div>';
+    expect(await errorOf(list(context({ check: outOfTime })))).toBe('NotSignedIn');
     // A password box is no proof on its own: Messenger asks for a PIN to restore old messages.
     fakeMessenger([{ key: '1' }]);
     expect((await list()).chats).toHaveLength(1);

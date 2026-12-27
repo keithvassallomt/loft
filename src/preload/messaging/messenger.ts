@@ -84,7 +84,8 @@ async function waitUntilReady(doc: Document, win: MessengerWindow, ctx: JobConte
   for (;;) {
     const id = moduleOf<{ USER_ID?: unknown }>(win, 'CurrentUserInitialData')?.USER_ID;
     const me = typeof id === 'string' && /^[1-9]\d*$/.test(id) ? id : null;
-    if (!me && doc.querySelector('input[name="pass"]')) {
+    // Facebook gives nobody the id 0. Its page for a known browser has no password box, only "Continue".
+    if (id === '0' || (!me && doc.querySelector('input[name="pass"]'))) {
       throw new PageError('NotSignedIn', 'Messenger is waiting for you to sign in.');
     }
     const reql = moduleOf<ReQL>(win, 'ReQL');
