@@ -2,11 +2,11 @@ import { POLL_MS } from './box';
 import { PageError, type JobContext } from './page';
 
 /** For the service to connect, after a load or a wake. Past this, better to say so than wait. */
-const CONNECT_MS = 12_000;
+export const CONNECT_MS = 12_000;
 /** With less than this left, a send could not be confirmed in time, so there is none. */
 const CONFIRM_MS = 3_000;
 
-const notConnected = (service: string): PageError =>
+export const notConnected = (service: string): PageError =>
   new PageError('Failed', `${service} isn't connected right now.`);
 
 /**

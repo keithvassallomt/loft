@@ -6,8 +6,8 @@ From Loft to the Ari project, 27 December 2026. This answers
 **Status:** Ari accepted all of this on 27 December 2026, so the interface below is agreed. Two
 points that came up afterwards are at the end, after the results of the hidden-window trial. The
 switch, pairing and D-Bus interface are built, and so are `Find`, `Compose` and `Send` for WhatsApp,
-Element, Messenger and Telegram. Keith has tried all four over D-Bus from a paired terminal, and they
-work. None of it is released.
+Element, Messenger, Telegram and NextCloud Talk. Keith has tried all five over D-Bus from a paired terminal,
+and they work. None of it is released.
 
 What follows comes from reading Loft 1.1.0's code, not from trying any of this on live pages,
 unless it says otherwise.
@@ -360,6 +360,35 @@ confirmation. Chats with other people take the same route, but we haven't tried 
 - **`Unconfirmed` can mean "still trying",** as with Element: over a frozen connection, the message arrived once
   the connection came back.
 - **Formatting isn't applied.** `*word*` arrives exactly like that.
+
+## How NextCloud Talk differs
+
+Talk's server has a documented interface for listing chats and sending messages, and Loft uses that. It
+doesn't open the chat or type anything to send. We tested it on 27 December 2026 against one server (Talk
+25.0.10), in Keith's own "Note to self" and in a chat with one person, with the window hidden. Each message
+arrived once, word for word. `Send` returned in about 0.2 seconds with the server's confirmation.
+
+- **`Unconfirmed` should be rare.** Loft tags each message. If the answer gets lost, it asks the server whether
+  the message arrived, and `Send` returns cleanly if it did. `Unconfirmed` means that Loft couldn't find the
+  message, so it most likely didn't go, but it still could.
+- **Drafts and typing are never in the way.** `Send` doesn't return `DraftInTheWay` or `Busy` for Talk. `Compose`
+  still can: it won't leave a chat that has a call, a recording or a file waiting.
+- **Voice rooms can't be composed in.** Opening one joins its call, so `Compose` returns `Failed`. `Send` doesn't
+  open the chat, so it is allowed.
+- **Channels aren't listed,** because a message there goes to every subscriber. Archived chats, breakout rooms and
+  phone calls aren't listed either.
+- **`complete` is always true.** The server returns the whole list at once.
+- **"Note to self"** is listed under the name Talk gives it, in the user's language.
+- **`detail`** is the other person's user name on that server, when it differs from the title and can be read
+  aloud. Groups have none.
+
+From Talk's source, but not tried:
+
+- **`Send` marks the chat as read.**
+- **Mentions work.** "@gail" or "@all" in the text notifies people, exactly as if the user had typed it.
+- **Formatting is applied.** `*word*` shows as italics.
+- **Groups, voice rooms and chats on somebody else's server** take the same route as the chats we tested, so Loft
+  allows them.
 
 ## Two points for Ari
 

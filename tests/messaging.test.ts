@@ -129,7 +129,7 @@ describe('unsafeTextReason', () => {
 
 describe('capabilitiesOf', () => {
   it('claims nothing that has not been proven on the live service', () => {
-    const proven: Record<string, Capability[]> = { whatsapp: ALL, element: ALL, messenger: ALL, telegram: ALL };
+    const proven: Record<string, Capability[]> = { whatsapp: ALL, element: ALL, messenger: ALL, telegram: ALL, talk: ALL };
     for (const k of KINDS) expect(capabilitiesOf(k.id)).toEqual(proven[k.id] ?? []);
     expect(capabilitiesOf('constructor')).toEqual([]);
   });
