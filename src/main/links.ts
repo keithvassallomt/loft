@@ -7,6 +7,8 @@
  * actual shell.openExternal.
  */
 export type LinkAction = 'in-app' | 'external';
+/** A new tab can also be loaded in the service's own view, in place of the page asking for it. */
+export type WindowOpenAction = LinkAction | 'same-view';
 
 function originOf(url: string): string | undefined {
   try {
@@ -62,11 +64,53 @@ export function messengerKeepsInApp(targetUrl: string): boolean {
   return KEEP.some((p) => path === p || path.startsWith(p + '/') || path.startsWith(p + '.'));
 }
 
+/** One of Slack's own addresses, a workspace's (`acme.slack.com`) included. */
+function isSlackHost(host: string): boolean {
+  return ['slack.com', 'slack-gov.com'].some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+/** Slack itself, as opposed to the pages for signing in to it: `app.slack.com/client/...`. */
+function isSlackClient(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return isSlackHost(u.hostname) && u.hostname.startsWith('app.') && /^\/client(\/|$)/.test(u.pathname);
+  } catch { return false; }
+}
+
+/**
+ * Signing in to Slack crosses origins: app.slack.com -> slack.com (email and confirmation code)
+ * or the workspace's own address -> possibly a company's sign-in page, which can be anywhere ->
+ * back to app.slack.com. So while Slack itself is not on screen, every navigation stays, for the
+ * reason Element's do. Once it is, only Slack's own addresses do (that is where an expired
+ * session or a sign-out goes), except the file host: those are the user's downloads.
+ */
+function slackKeepsInApp(currentUrl: string, targetUrl: string): boolean {
+  if (!isSlackClient(currentUrl) || isSameOrigin(currentUrl, targetUrl)) return true;
+  const { hostname } = new URL(targetUrl); // parses, or isSameOrigin would have kept it
+  return isSlackHost(hostname) && !hostname.startsWith('files.');
+}
+
+/**
+ * The last step of signing in to Slack by email is a list of workspaces whose "Open" links ask
+ * for a new tab. That tab IS the service, so it belongs in the view that asked: the browser is
+ * not signed in, and a second window would leave this view on the list. Help and legal pages on
+ * the same hosts are ordinary links.
+ */
+function isSlackSignInTab(currentUrl: string, targetUrl: string): boolean {
+  try {
+    const from = new URL(currentUrl);
+    const to = new URL(targetUrl);
+    if (!isSlackHost(from.hostname) || isSlackClient(currentUrl)) return false;
+    if (to.protocol !== 'https:' || !isSlackHost(to.hostname)) return false;
+    return !/^\/(intl|help|legal|trust|terms|privacy)(-|\/|$)/.test(to.pathname);
+  } catch { return false; }
+}
+
 /**
  * A top-level navigation of the service view (will-navigate). Cross-origin leaves;
  * same-origin stays — except Messenger, which additionally must leave when it exits
  * the messaging app (that's Bug 1: a Facebook link replacing the Messenger view), and
- * except Element, whose login is inherently cross-origin (see below).
+ * except Element and Slack, whose logins are inherently cross-origin (see below).
  */
 export function classifyNavigation(serviceId: string, currentUrl: string, targetUrl: string): LinkAction {
   // Element logs in by redirecting the TOP-LEVEL view through a cross-origin chain:
@@ -79,6 +123,7 @@ export function classifyNavigation(serviceId: string, currentUrl: string, target
   // clicked: those are target=_blank / window.open, which classifyWindowOpen still sends
   // to the browser. A cross-origin *navigation* here is essentially always auth.
   if (serviceId === 'element') return 'in-app';
+  if (serviceId === 'slack') return slackKeepsInApp(currentUrl, targetUrl) ? 'in-app' : 'external';
   if (!isSameOrigin(currentUrl, targetUrl)) return 'external';
   if (serviceId === 'messenger') return messengerKeepsInApp(targetUrl) ? 'in-app' : 'external';
   return 'in-app';
@@ -97,9 +142,14 @@ export function classifyNavigation(serviceId: string, currentUrl: string, target
  * indistinguishable from a user clicking a cross-origin link, so it goes to the
  * browser. That's correct for the common case (external links — the whole point) and
  * only wrong for the rare OAuth flow that opens its popup without dimensions.
+ *
+ * Slack's sign-in is the exception, and the one tab that replaces the page asking for it.
  */
-export function classifyWindowOpen(currentUrl: string, targetUrl: string, disposition: string): LinkAction {
+export function classifyWindowOpen(
+  serviceId: string, currentUrl: string, targetUrl: string, disposition: string,
+): WindowOpenAction {
   const tabLike = disposition === 'foreground-tab' || disposition === 'background-tab';
+  if (tabLike && serviceId === 'slack' && isSlackSignInTab(currentUrl, targetUrl)) return 'same-view';
   if (tabLike && !isSameOrigin(currentUrl, targetUrl)) return 'external';
   return 'in-app';
 }

@@ -177,10 +177,16 @@ export function createServiceView(def: ServiceInstance, cfg: LoftConfig): Servic
   // plain, sandboxed, isolated child (matching the POC's default popup) with no Loft
   // preload/arg — it needs no integration.
   serviceView.webContents.setWindowOpenHandler((details) => {
-    if (
-      classifyWindowOpen(serviceView.webContents.getURL(), details.url, details.disposition) === 'external'
-    ) {
+    const action = classifyWindowOpen(
+      def.kind, serviceView.webContents.getURL(), details.url, details.disposition,
+    );
+    if (action === 'external') {
       openInBrowser(details.url);
+      return { action: 'deny' };
+    }
+    if (action === 'same-view') {
+      // Rejects when the page redirects before it finishes, which a sign-in link always does.
+      void serviceView.webContents.loadURL(details.url).catch(() => undefined);
       return { action: 'deny' };
     }
     return {
@@ -205,7 +211,7 @@ export function createServiceView(def: ServiceInstance, cfg: LoftConfig): Servic
   // same-origin app/auth navigations are not top-level document changes we hijack.
   serviceView.webContents.on('will-navigate', (e, url, isInPlace) => {
     if (isInPlace) return;
-    // The KIND, not the account: classifyNavigation's Element/Messenger special cases are
+    // The KIND, not the account: classifyNavigation's per-service special cases are
     // rules about those apps, not about which account of them this is.
     if (classifyNavigation(def.kind, serviceView.webContents.getURL(), url) !== 'external') return;
     // Only intercept schemes we can actually hand off. For anything else (ftp:, a

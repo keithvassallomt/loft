@@ -1,0 +1,18 @@
+#!/bin/sh
+# Stands in for the system's xdg-open while `npm run dev` runs, and only there.
+#
+# The dev copy points XDG_CONFIG_HOME and friends at its own profile. Electron opens links
+# through xdg-open, which inherits that, and so does the app it starts. The system's default
+# apps then can't be found, so a link opens in whichever app happens to claim https, and that
+# app starts with an empty profile inside the dev one. This puts the real values back first.
+#
+# scripts/devProfile.mjs sets the LOFT_REAL_* variables. An empty one means it was not set.
+: "${LOFT_REAL_PATH:?only for use by scripts/devProfile.mjs}"
+for name in XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME; do
+  eval "value=\${LOFT_REAL_$name-}"
+  if [ -n "$value" ]; then export "$name=$value"; else unset "$name"; fi
+done
+PATH=$LOFT_REAL_PATH
+export PATH
+unset LOFT_REAL_PATH LOFT_REAL_XDG_CONFIG_HOME LOFT_REAL_XDG_DATA_HOME LOFT_REAL_XDG_CACHE_HOME
+exec xdg-open "$@"

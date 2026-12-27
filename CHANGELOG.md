@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Signing in to Slack no longer jumps out to your browser.** Slack starts on one address and signs you in on others: one for the confirmation code, one for your workspace, and sometimes your company's own sign-in page. Loft took each of those for a link to somewhere else and handed it to your browser, where signing in did nothing for Loft. The whole sign-in now stays in Loft, and choosing your workspace at the end opens it there too.
+
 ## [1.1.0] - 2026-12-09
 
 ### Fixed

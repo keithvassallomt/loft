@@ -3,11 +3,11 @@ import {
   mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync, symlinkSync, lstatSync,
   readlinkSync,
 } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 // @ts-expect-error - plain .mjs build script, no type declarations
-import { isUnclonablePartition, UNCLONABLE_KINDS } from '../scripts/devProfile.mjs';
+import { devEnv, isUnclonablePartition, UNCLONABLE_KINDS } from '../scripts/devProfile.mjs';
 
 const root = resolve(__dirname, '..');
 const script = resolve(root, 'scripts/devProfile.mjs');
@@ -203,5 +203,51 @@ describe('devProfile clone', () => {
       expect(readFileSync(devWa, 'utf8')).toBe('dev-own-device');
       expect(out).not.toMatch(/Removed inherited device partitions/);
     });
+  });
+});
+
+/**
+ * The dev copy lives in its own XDG folders, and a link it opens must not. Keith, 2026-12-27:
+ * a Slack sign-in page opened in the ChatGPT desktop app, because the system's default apps
+ * could not be seen from in there, and that app then set itself up inside the dev profile.
+ */
+describe('opening a link from the dev copy', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'loft-open-'));
+    // Stands in for the system's own xdg-open, so nothing is really opened.
+    writeFileSync(join(dir, 'xdg-open'), [
+      '#!/bin/sh',
+      'echo "url=$1 args=$#"',
+      'echo "config=${XDG_CONFIG_HOME-unset} data=${XDG_DATA_HOME-unset} cache=${XDG_CACHE_HOME-unset}"',
+      'echo "path=$PATH"',
+      'env | grep LOFT_REAL_',
+      'exit 0',
+    ].join('\n'), { mode: 0o755 });
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const open = (base: Record<string, string>) => {
+    const env = devEnv({ PATH: `${dir}:/usr/bin:/bin`, ...base }, '/dev-profile');
+    expect(env.XDG_CONFIG_HOME).toBe('/dev-profile/config');
+    expect(env.XDG_DATA_HOME).toBe('/dev-profile/data');
+    expect(env.XDG_CACHE_HOME).toBe('/dev-profile/cache');
+    // Found by name, as Electron finds it.
+    const r = spawnSync('/usr/bin/env', ['xdg-open', 'https://example.com/?a=1&b=$(x) y'], { env, encoding: 'utf8' });
+    expect(r.stderr).toBe('');
+    return r.stdout.trim().split('\n');
+  };
+
+  it('runs the system opener as if there were no dev profile', () => {
+    expect(open({})).toEqual([
+      'url=https://example.com/?a=1&b=$(x) y args=1',
+      'config=unset data=unset cache=unset',
+      `path=${dir}:/usr/bin:/bin`,
+    ]);
+  });
+
+  it('gives back folders the user had set', () => {
+    expect(open({ XDG_CONFIG_HOME: '/my/config', XDG_CACHE_HOME: '/my cache' })[1])
+      .toBe('config=/my/config data=unset cache=/my cache');
   });
 });

@@ -267,6 +267,27 @@ function buildClone({ refresh }) {
   }
 }
 
+/**
+ * The environment the dev copy runs in: the profile's folders, plus a stand-in for xdg-open.
+ *
+ * Electron opens links by running `xdg-open`, which would inherit those folders and so miss the
+ * user's default apps. Measured 2026-12-27: Slack's sign-in page opened in the ChatGPT desktop
+ * app, which then started with an empty profile inside the dev one. The stand-in restores the
+ * real values, kept here as LOFT_REAL_*, before running the system's own xdg-open.
+ */
+function devEnv(base, root) {
+  const env = { ...base };
+  for (const [name, dir] of [
+    ['XDG_CONFIG_HOME', 'config'], ['XDG_DATA_HOME', 'data'], ['XDG_CACHE_HOME', 'cache'],
+  ]) {
+    env[`LOFT_REAL_${name}`] = base[name] ?? '';
+    env[name] = join(root, dir);
+  }
+  env.LOFT_REAL_PATH = base.PATH ?? '';
+  env.PATH = [join(REPO_ROOT, 'scripts', 'dev-bin'), base.PATH].filter(Boolean).join(':');
+  return env;
+}
+
 function main() {
   const argv = process.argv.slice(2);
   const live = argv.includes('--live');
@@ -300,10 +321,7 @@ function main() {
     root = CLONE_DIR;
   }
 
-  const env = { ...process.env };
-  env.XDG_CONFIG_HOME = join(root, 'config');
-  env.XDG_DATA_HOME = join(root, 'data');
-  env.XDG_CACHE_HOME = join(root, 'cache');
+  const env = devEnv(process.env, root);
   mkdirSync(env.XDG_CACHE_HOME, { recursive: true });
   // VS Code's integrated terminal exports this, which makes `electron .` run as plain Node
   // and silently never start the app (see CLAUDE.md).
@@ -332,7 +350,7 @@ function main() {
   process.exit(r.status ?? 1);
 }
 
-export { isUnclonablePartition, UNCLONABLE_KINDS };
+export { isUnclonablePartition, UNCLONABLE_KINDS, devEnv };
 
 // Only when run as a script. Importing this module (tests do) must not clone or spawn Electron.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

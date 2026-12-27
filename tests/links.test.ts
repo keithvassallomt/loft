@@ -95,6 +95,34 @@ describe('classifyNavigation (will-navigate / in-place)', () => {
     // Self-hosted Element behaves the same way.
     expect(classifyNavigation('element', 'https://chat.example.org/', 'https://sso.example.org/auth')).toBe('in-app');
   });
+  it('keeps every leg of Slack\'s sign-in in-app', () => {
+    // Keith, 2026-12-27: the confirmation code page opened in another app. Slack starts on
+    // app.slack.com and signs in on slack.com, or on the workspace's own address.
+    const legs = [
+      'https://app.slack.com/client',
+      'https://app.slack.com/workspace-signin',
+      'https://slack.com/signin',
+      'https://slack.com/get-started#/confirmemail',
+      'https://acme.slack.com/?redir=%2Fclient',
+      'https://acme.okta.example/app/slack/sso/saml',     // a company's sign-in, anywhere
+      'https://acme.slack.com/sso/saml',
+      'https://app.slack.com/client/T1',
+    ];
+    for (let i = 1; i < legs.length; i++) {
+      expect(classifyNavigation('slack', legs[i - 1], legs[i]), `${legs[i - 1]} -> ${legs[i]}`).toBe('in-app');
+    }
+    expect(classifyNavigation('slack', 'https://app.slack-gov.com/workspace-signin', 'https://slack-gov.com/signin')).toBe('in-app');
+  });
+  it('once Slack is open, keeps only Slack\'s own addresses, and not its files', () => {
+    const cur = 'https://app.slack.com/client/T1/D2';
+    expect(classifyNavigation('slack', cur, 'https://slack.com/signin')).toBe('in-app');
+    expect(classifyNavigation('slack', cur, 'https://acme.slack.com/signout/1')).toBe('in-app');
+    expect(classifyNavigation('slack', cur, 'https://files.slack.com/files-pri/T1-F1/download/a.pdf')).toBe('external');
+    expect(classifyNavigation('slack', cur, 'https://example.com/')).toBe('external');
+    expect(classifyNavigation('slack', cur, 'https://notslack.com/signin')).toBe('external');
+    expect(classifyNavigation('slack', cur, 'https://slack.com.example.org/signin')).toBe('external');
+    expect(classifyNavigation('slack', cur, 'javascript:void 0')).toBe('in-app');
+  });
   it('never hijacks an unparseable target', () => {
     expect(classifyNavigation('messenger', 'https://www.facebook.com/messages', 'javascript:void 0')).toBe('in-app');
     expect(classifyNavigation('whatsapp', 'https://web.whatsapp.com/', 'not a url')).toBe('in-app');
@@ -104,22 +132,45 @@ describe('classifyNavigation (will-navigate / in-place)', () => {
 describe('classifyWindowOpen (setWindowOpenHandler)', () => {
   const fb = 'https://www.facebook.com/messages/t/1';
   it('sends a user-clicked external link (tab) to the browser', () => {
-    expect(classifyWindowOpen(fb, 'https://youtube.com/x', 'foreground-tab')).toBe('external');
-    expect(classifyWindowOpen(fb, 'https://news.example/x', 'background-tab')).toBe('external');
+    expect(classifyWindowOpen('messenger', fb, 'https://youtube.com/x', 'foreground-tab')).toBe('external');
+    expect(classifyWindowOpen('messenger', fb, 'https://news.example/x', 'background-tab')).toBe('external');
   });
   it('keeps a same-origin popup in-app — protects Messenger call popups regardless of disposition', () => {
-    expect(classifyWindowOpen(fb, 'https://www.facebook.com/groupcall/ROOM', 'foreground-tab')).toBe('in-app');
-    expect(classifyWindowOpen(fb, 'https://www.facebook.com/groupcall/ROOM', 'new-window')).toBe('in-app');
-    expect(classifyWindowOpen(fb, 'https://www.facebook.com/groupcall/ROOM', 'other')).toBe('in-app');
+    expect(classifyWindowOpen('messenger', fb, 'https://www.facebook.com/groupcall/ROOM', 'foreground-tab')).toBe('in-app');
+    expect(classifyWindowOpen('messenger', fb, 'https://www.facebook.com/groupcall/ROOM', 'new-window')).toBe('in-app');
+    expect(classifyWindowOpen('messenger', fb, 'https://www.facebook.com/groupcall/ROOM', 'other')).toBe('in-app');
   });
   it('keeps a cross-origin WINDOWED (featured) popup in-app — protects most SSO/auth', () => {
-    expect(classifyWindowOpen('https://app.slack.com/client', 'https://accounts.google.com/o/oauth2/auth', 'new-window')).toBe('in-app');
+    expect(classifyWindowOpen('slack', 'https://app.slack.com/client', 'https://accounts.google.com/o/oauth2/auth', 'new-window')).toBe('in-app');
   });
   it('sends a cross-origin FEATURELESS popup to the browser (known tradeoff)', () => {
     // A featureless window.open is indistinguishable from a user-clicked external
     // link (both are 'foreground-tab' with no features), so it goes to the browser.
     // Correct for external links (the point); wrong only for the rare dimensionless
     // OAuth popup. Pinned so the policy is explicit, not accidental.
-    expect(classifyWindowOpen('https://app.slack.com/client', 'https://accounts.google.com/o/oauth2/auth', 'foreground-tab')).toBe('external');
+    expect(classifyWindowOpen('slack', 'https://app.slack.com/client', 'https://accounts.google.com/o/oauth2/auth', 'foreground-tab')).toBe('external');
+  });
+  it('loads a workspace picked at the end of Slack\'s sign-in in the same view', () => {
+    const list = 'https://slack.com/signin#/workspaces';
+    for (const to of [
+      'https://acme.slack.com/',
+      'https://acme.slack.com/ssb/signin_redirect',
+      'https://slack.com/z-app-1-2-abc',
+      'https://app.slack.com/client/E1',
+    ]) expect(classifyWindowOpen('slack', list, to, 'foreground-tab'), to).toBe('same-view');
+    expect(classifyWindowOpen('slack', 'https://app.slack.com/get-started#/workspaces', 'https://app.slack.com/client/E1', 'foreground-tab')).toBe('same-view');
+  });
+  it('replaces the page for nothing else', () => {
+    const list = 'https://slack.com/signin';
+    // Help and legal pages, linked from every sign-in page.
+    for (const to of ['https://slack.com/intl/en-gb/legal', 'https://slack.com/help/requests/new', 'https://slack.com/terms-of-service', 'https://slack.com/privacy-policy'])
+      expect(classifyWindowOpen('slack', list, to, 'foreground-tab'), to).toBe('in-app');
+    expect(classifyWindowOpen('slack', 'https://acme.slack.com/', 'https://slack.com/intl/en-gb/legal', 'foreground-tab')).toBe('external');
+    expect(classifyWindowOpen('slack', list, 'https://www.salesforce.com/', 'foreground-tab')).toBe('external');
+    // Slack itself, once open: a message or an admin page must not take its place.
+    expect(classifyWindowOpen('slack', 'https://app.slack.com/client/T1/D2', 'https://acme.slack.com/archives/C1/p1', 'foreground-tab')).toBe('external');
+    // A sign-in popup with a size stays a popup, and no other service gets this rule.
+    expect(classifyWindowOpen('slack', list, 'https://acme.slack.com/', 'new-window')).toBe('in-app');
+    expect(classifyWindowOpen('whatsapp', list, 'https://acme.slack.com/', 'foreground-tab')).toBe('external');
   });
 });
