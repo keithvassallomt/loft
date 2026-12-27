@@ -1,6 +1,7 @@
 import { ipcRenderer } from 'electron';
 import { startBadgeScanner } from './badge/scanner';
 import { startDechrome } from './dechrome';
+import { acceptElementsBrowserWarning } from './browserWarning';
 import { startNotifyBridge } from './notify/bridge';
 import { startContextMenuBridge } from './contextMenu';
 import { startHealthTracker } from './health/tracker';
@@ -22,6 +23,7 @@ if (serviceId) {
   startNotifyBridge(serviceId, { ipc: ipcRenderer, win: window, doc: document });
   startBadgeScanner(serviceId, (count) => ipcRenderer.send('service:badge', { count }));
   startDechrome(serviceId);
+  if (serviceId === 'element') acceptElementsBrowserWarning(window);
 
   // Liveness. Started as early as possible — the WebSocket wrapper has to be in place
   // before the page opens its first socket, and this preload runs before any page script.

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Element's "browser not supported" warning no longer comes back each time Element is updated.** Loft 1.1.0 fixed this by moving to a newer browser engine, but each Element release only accepts the two newest versions of Chrome, so the warning was back within weeks. Element looks at nothing but the version number, and the warning didn't mean anything was broken. Loft now accepts it for you, as the Dismiss button does, and does so again after you sign out and back in. If a browser feature that Element needs is ever really missing, Element still says so.
 - **Signing in to Slack no longer jumps out to your browser.** Slack starts on one address and signs you in on others: one for the confirmation code, one for your workspace, and sometimes your company's own sign-in page. Loft took each of those for a link to somewhere else and handed it to your browser, where signing in did nothing for Loft. The whole sign-in now stays in Loft, and choosing your workspace at the end opens it there too.
 - **Quitting Loft right after starting it no longer shows a "JavaScript error occurred in the main process" message.** Loft's window could already be gone when part of it finished loading, and Loft then tried to redraw it. It now leaves a closed window alone.
 - **`loft --minimized` no longer brings Loft's window up when Loft is already running.** The option only worked on a first launch. Now nothing appears either way.
