@@ -122,8 +122,8 @@ reads it aloud, so it never contains anything from the messages themselves.
 - If the user has a filter on (WhatsApp's "Unread", say) or a section collapsed, Loft either
   sees past it or reports false.
 - Loft supports one Slack workspace per account for now, so that workspace is all it searches.
-- Messenger probably loads older chats from the server as you scroll. If so, `complete` will
-  often be false there.
+- Messenger loads older chats from its server a page at a time. Loft goes back about a year, so
+  `complete` will usually be false there.
 
 **What a word is.** A run of letters or digits in any script. Apostrophes are dropped first, so
 "O'Brien" is the one word "obrien" and "Jean-Luc" is two words. Titles and queries are treated
@@ -309,6 +309,32 @@ it on 27 December 2026 in an encrypted chat. Each message arrived encrypted and 
 - **A stuck message blocks the chat.** If an earlier message there failed to send, `Send` returns
   `Failed` until the user retries or deletes that one in Element.
 - **Formatting isn't applied.** `*word*` arrives exactly like that.
+
+## How Messenger differs
+
+Loft writes in the message box and presses Send, as it does for WhatsApp. We tested it on 27 December
+2026 in an encrypted chat with one person and in an unencrypted group, with the window hidden. `Send`
+took between 1.3 and 1.8 seconds.
+
+- **Two kinds of chat are refused for now:** encrypted groups, and older, unencrypted chats with one
+  person. We had none to test in. `Find` still lists them, but `Compose` and `Send` return `Failed`.
+- **`complete` is usually false.** Loft searches about a year of chats. If nothing matches, please say
+  that the chat may be an older one, not that it doesn't exist.
+- **The first `Find` after Loft starts is slow,** at around 10 seconds. Later ones take about two seconds
+  or less.
+- **Nicknames.** If the user gave someone a nickname in a chat, the title is "Nickname (Real Name)", and
+  either one finds it. A group without a name is listed by its members' first names.
+- **`detail`** is the person's Messenger username, such as "gail.borg.7", or "8 members" for a group. Some
+  people have no username.
+- **A chat can be locked.** Messenger may refuse new messages until the other person signs in again. It
+  shows that only once the chat is open, so `Find` still lists the chat and `Send` returns `Failed`.
+- **`Busy` is a little more common.** Messenger drops a waiting reply when the user leaves a chat, so Loft
+  won't leave one that has a reply, a file, an edit or a voice message waiting.
+- **`Unconfirmed` often means "still trying",** as with Element: the message may well go out later.
+- **`Send` marks the chat as seen.** If the other person's last messages were unread, they now show as
+  seen, and the user no longer sees them as unread. Ari may want to mention this, so that the user
+  doesn't miss a message. A `Send` that failed left them unread in our test.
+- **Nobody gets mentioned.** "@Gail" in the text arrives as plain text, in groups too.
 
 ## Two points for Ari
 

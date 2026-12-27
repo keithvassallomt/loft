@@ -2,9 +2,10 @@ import type { ChatEntry, ChatList } from '../../shared/messagingWire';
 import { normalizeJid, reactProp } from '../conversation/whatsappJid';
 import { deepestLeaf, dispatchRealClick } from '../conversation/open';
 import {
-  caretToEnd, paste, settles, takeBack, DRAFT_SETTLE_MS, EDIT_MS, POLL_MS, type Editor, type Win,
+  caretToEnd, paste, settles, takeBack, DRAFT_SETTLE_MS, EDIT_MS, POLL_MS, type Win,
 } from './box';
 import { lastCheck, waitUntilConnected } from './connection';
+import { lexicalEditor, readLexical, sameWords } from './lexical';
 import { PageError, type JobContext, type MessagingPage } from './page';
 
 /**
@@ -174,43 +175,6 @@ export const boxOwner = (box: Element): string | null => chatKey(chatAround(box)
 /** The chat on the page, or null when none is open. Not every chat has a message box. */
 const openChat = (doc: Document): WaChat | null => chatAround(doc.querySelector('#main header'));
 
-interface LexicalNode { __type?: string; __text?: unknown; __first?: unknown; __next?: unknown; __children?: unknown }
-interface LexicalBox { __lexicalEditor?: { getEditorState(): { _nodeMap: Map<string, LexicalNode> } } }
-
-/**
- * What the box holds, exactly. Read from the editor's own state, because `innerText` adds line
- * breaks of its own to a message of several lines. Null when it can't be read, which callers
- * treat as "don't touch it".
- */
-export function readBox(box: Element): string | null {
-  const map = (box as unknown as LexicalBox).__lexicalEditor?.getEditorState()?._nodeMap;
-  if (!map) return null;
-  const text = (key: unknown): string => {
-    const node = typeof key === 'string' ? map.get(key) : undefined;
-    if (!node) return '';
-    if (typeof node.__text === 'string') return node.__text;
-    if (node.__type === 'linebreak') return '\n';
-    return childKeys(node).map(text).join(node.__type === 'root' ? '\n' : '');
-  };
-  const childKeys = (node: LexicalNode): unknown[] => {
-    if (Array.isArray(node.__children)) return node.__children;
-    const keys: unknown[] = [];
-    for (let k = node.__first; typeof k === 'string'; k = map.get(k)?.__next) keys.push(k);
-    return keys;
-  };
-  return map.has('root') ? text('root') : null;
-}
-
-const editor: Editor = {
-  read: readBox,
-  /** `execCommand('delete')` returns true here, and then WhatsApp's editor undoes it. */
-  erase: (box, win) => {
-    box.dispatchEvent(new win.InputEvent('beforeinput', {
-      inputType: 'deleteContentBackward', bubbles: true, cancelable: true, composed: true,
-    }));
-  },
-};
-
 // --- Opening a chat -----------------------------------------------------------------------
 
 const rowKey = (row: Element): string | null => {
@@ -295,7 +259,7 @@ async function goBack(to: string | null, doc: Document, win: Win, ctx: Pick<JobC
   if (!chat || chatKey(chat) === to) return;
   const nothingUnsent = (): boolean => {
     const box = findBox(doc);
-    return (!box || readBox(box) === '') && !hasUnsent(chat);
+    return (!box || readLexical(box) === '') && !hasUnsent(chat);
   };
   if (!nothingUnsent()) return;
   if (to !== null) {
@@ -387,10 +351,6 @@ const isNewSince = (before: Before, id: string, m: WaMessage): boolean =>
   !before.ids.has(id) && (m.__x_rowId === undefined || m.__x_rowId === null)
   && typeof m.__x_t === 'number' && m.__x_t >= before.since;
 
-/** WhatsApp trims a message as it goes, so only the words can be compared. */
-const sameWords = (a: unknown, b: string): boolean =>
-  typeof a === 'string' && a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
-
 /**
  * Wait for WhatsApp's server to take the message. Called once send has been pressed, so it ends
  * in success or in `Unconfirmed`, and leaves the page alone either way.
@@ -447,12 +407,12 @@ export function whatsappPage(doc: Document, win: Window): MessagingPage {
     const box = await openBox(key, doc, w, ctx);
     await ctx.sleep(DRAFT_SETTLE_MS);
     ctx.check();
-    const before = readBox(box);
+    const before = readLexical(box);
     if (before === null) throw new PageError('Failed', "Loft couldn't read the message box.");
     if (before !== '' || hasUnsent(chat)) throw inTheWay();
     try {
       paste(box, text, w);
-      if (!(await settles(box, text, editor, ctx.sleep))) {
+      if (!(await settles(box, text, lexicalEditor, ctx.sleep))) {
         ctx.check();
         throw new PageError('Failed', 'WhatsApp changed the text.');
       }
@@ -460,7 +420,7 @@ export function whatsappPage(doc: Document, win: Window): MessagingPage {
       stillOurs(box, key, text);
       await then(box);
     } catch (err) {
-      if (!(err instanceof PageError && err.code === 'Unconfirmed')) await takeBack(box, text, editor, w, ctx.sleep);
+      if (!(err instanceof PageError && err.code === 'Unconfirmed')) await takeBack(box, text, lexicalEditor, w, ctx.sleep);
       throw err;
     }
   };
@@ -470,7 +430,7 @@ export function whatsappPage(doc: Document, win: Window): MessagingPage {
     if (findBox(doc) !== box || boxOwner(box) !== key) {
       throw new PageError('Failed', 'WhatsApp switched to another chat.');
     }
-    if (readBox(box) !== text) throw new PageError('Failed', 'The text in the box changed.');
+    if (readLexical(box) !== text) throw new PageError('Failed', 'The text in the box changed.');
   };
 
   /** How to get back to the chat that is open now, for once the job is over. */

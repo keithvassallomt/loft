@@ -381,7 +381,7 @@ const MESSENGER_TIMESTAMP = /^\d+[smhdw]$/;
 const MESSENGER_PRESENCE = /^Active\b/;
 
 /** The thread id in a pathname or an href; null when it is not a conversation at all. */
-function messengerThreadId(path: string): string | null {
+export function messengerThreadId(path: string): string | null {
   return MESSENGER_THREAD.exec(path)?.[1] ?? null;
 }
 

@@ -1,4 +1,5 @@
 import { elementPage } from './element';
+import { messengerPage } from './messenger';
 import type { MessagingPage } from './page';
 import { whatsappPage } from './whatsapp';
 
@@ -8,4 +9,4 @@ import { whatsappPage } from './whatsapp';
  */
 export const MESSAGING_PAGES: Readonly<
   Record<string, ((doc: Document, win: Window) => MessagingPage) | undefined>
-> = { whatsapp: whatsappPage, element: elementPage };
+> = { whatsapp: whatsappPage, element: elementPage, messenger: messengerPage };

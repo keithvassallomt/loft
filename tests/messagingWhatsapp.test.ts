@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { boxOwner, pageState, readBox, readChats, whatsappPage } from '../src/preload/messaging/whatsapp';
+import { readLexical } from '../src/preload/messaging/lexical';
+import { boxOwner, pageState, readChats, whatsappPage } from '../src/preload/messaging/whatsapp';
 import { PageError, type JobContext } from '../src/preload/messaging/page';
 
 const GAIL = '111@lid', BOB = '222@lid', TEAM = '333-444@g.us';
@@ -206,7 +207,7 @@ describe('compose', () => {
     await compose(GAIL, 'Running late\n\nsorry 🎉');
     expect(page.opened).toEqual([GAIL]);
     expect(page.text).toBe('Running late\n\nsorry 🎉');
-    expect(readBox(document.querySelector('[contenteditable]')!)).toBe(page.text);
+    expect(readLexical(document.querySelector('[contenteditable]')!)).toBe(page.text);
     expect(pane.scrollTop).toBe(0);
   });
 

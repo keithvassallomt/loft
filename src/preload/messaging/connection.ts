@@ -16,8 +16,10 @@ const notConnected = (service: string): PageError =>
  */
 export type IsConnected = () => boolean | null;
 
-export async function waitUntilConnected(service: string, isConnected: IsConnected, ctx: JobContext): Promise<void> {
-  for (let waited = 0; isConnected() === false; waited += POLL_MS) {
+export async function waitUntilConnected(
+  service: string, isConnected: () => ReturnType<IsConnected> | Promise<ReturnType<IsConnected>>, ctx: JobContext,
+): Promise<void> {
+  for (let waited = 0; (await isConnected()) === false; waited += POLL_MS) {
     if (waited >= CONNECT_MS) throw notConnected(service);
     ctx.check();
     await ctx.sleep(POLL_MS);

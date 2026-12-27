@@ -76,7 +76,7 @@ export function findJid(root: unknown, limits: SearchLimits = DEFAULT_LIMITS): s
  * React attaches the component's props and fiber to the DOM node itself, under a
  * hash-suffixed key (`__reactProps$abc123`), so they can only be found by prefix.
  */
-export function reactProp(el: Element, prefix: '__reactProps' | '__reactFiber'): unknown {
+export function reactProp(el: Element, prefix: '__reactProps' | '__reactFiber' | '__reactContainer'): unknown {
   const k = Object.keys(el).find((x) => x.startsWith(prefix));
   return k ? (el as unknown as Record<string, unknown>)[k] : undefined;
 }
