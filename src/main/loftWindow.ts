@@ -371,7 +371,13 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
     window.setTitle(formatWindowTitle(LOFT_WINDOW_KEY, total));
   };
 
-  const refreshAll = (): void => { refreshRail(); refreshTitlebar(); refreshGrid(); refreshWindowTitle(); };
+  const refreshAll = (): void => {
+    // The window's views outlive it for a moment, so one that is still loading when Loft
+    // quits reports `did-finish-load` after the window has gone. Asking a destroyed window
+    // for its size throws, and Electron shows that to the user as an error dialog.
+    if (window.isDestroyed()) return;
+    refreshRail(); refreshTitlebar(); refreshGrid(); refreshWindowTitle();
+  };
 
   // Cold-start race (mirrors serviceWindow's titlebar did-finish-load binding): the
   // showManager() call at the bottom of this function runs refreshAll() in the same
