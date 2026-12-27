@@ -25,6 +25,7 @@ Loft is a self-contained Electron app — no separate browser to install or mana
 - Its own isolated login/session per service (no shared browser profile)
 - GNOME Shell integration (focus/hide bypasses focus-stealing prevention, hides minimized windows from alt-tab/overview/dock) and KDE Plasma integration (KWin scripting for the same)
 - Pin chats (or group messages/channels) to bubbles
+- [Connected Apps](#connected-apps): let an assistant or another app send messages through Loft (off by default)
 - Zoom controls
 
 ## Supported Services
@@ -124,6 +125,23 @@ loft --service=whatsapp --minimized
 # All of the above route to the same running instance if Loft is already open
 ```
 
+## Connected Apps
+
+Other apps on your computer can find a chat in Loft and send a message as you, or write it in the chat for you to check and send yourself. It works with all six services, and it was built for the voice assistant Ari.
+
+It is off by default. To connect an app:
+
+1. Open Loft's settings and turn on **Let other apps send messages**, under **Connected Apps**.
+2. Choose **Pair an app**. Loft shows a code that works once, for two minutes.
+3. Type the code into the other app.
+
+The app then appears in the same place, where you can remove it at any time.
+
+> [!WARNING]
+> Some services restrict automated messaging. WhatsApp's terms prohibit it, and it can restrict or ban accounts.
+
+If you are writing an app, [docs/connected-apps.md](docs/connected-apps.md) describes the D-Bus interface, its errors and what each service can do.
+
 ## How It Works
 
 Loft is one Electron app that hosts every installed service in-process — no separate daemon per service, and no external Chrome to launch:
@@ -134,7 +152,7 @@ Loft is one Electron app that hosts every installed service in-process — no se
 4. **A single tray icon** (SNI or native GNOME panel) covering every running service, and a hand-rolled D-Bus client that talks directly to `org.freedesktop.Notifications`
 5. **GNOME Shell / KWin integration** — bypasses focus-stealing prevention and hides minimized Loft windows from alt-tab, overview, and dock/taskbar
 
-Each service gets its own isolated session (login, cookies, storage) and a `.desktop` launcher; the whole app exposes one D-Bus interface (`chat.loft.Loft`) with per-service control objects.
+Each service gets its own isolated session (login, cookies, storage) and a `.desktop` launcher; the whole app sits behind one D-Bus name (`chat.loft.Loft`), with per-service control objects and the interface that [Connected Apps](#connected-apps) use.
 
 ## License
 

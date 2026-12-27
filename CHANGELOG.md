@@ -7,10 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Other apps on your computer can now send messages through Loft, if you let them.** With the new **Connected Apps**, an assistant such as Ari can find a chat by name and send a message as you, or only write it in the chat, so that you can check it and send it yourself. It works with all six services, and Loft doesn't have to be on screen. It is off until you turn on **Let other apps send messages** in Loft's settings. After that, each app has to be paired once with a code that Loft shows you, and you can remove an app at any time. Loft would rather send nothing than risk the wrong chat, it leaves anything you have half-typed alone, and it tells the app a message was sent only once the service has accepted it. Some services, including WhatsApp, restrict automated messaging, so use it for messages you would have sent yourself.
+- **A connected app can start Loft when it isn't running.** Loft starts in the tray, without opening a window. This works with the Flatpak, deb and rpm, but not with the AppImage.
+
 ### Fixed
 
 - **Signing in to Slack no longer jumps out to your browser.** Slack starts on one address and signs you in on others: one for the confirmation code, one for your workspace, and sometimes your company's own sign-in page. Loft took each of those for a link to somewhere else and handed it to your browser, where signing in did nothing for Loft. The whole sign-in now stays in Loft, and choosing your workspace at the end opens it there too.
 - **Quitting Loft right after starting it no longer shows a "JavaScript error occurred in the main process" message.** Loft's window could already be gone when part of it finished loading, and Loft then tried to redraw it. It now leaves a closed window alone.
+- **`loft --minimized` no longer brings Loft's window up when Loft is already running.** The option only worked on a first launch. Now nothing appears either way.
+- **Loft no longer asks about its GNOME extension when it starts in the tray.** The question could come up over whatever you were doing as you logged in. Loft now asks only when it starts with its window open.
 
 ## [1.1.0] - 2026-12-09
 
