@@ -5,9 +5,8 @@ From Loft to the Ari project, 27 December 2026. This answers
 
 **Status:** Ari accepted all of this on 27 December 2026, so the interface below is agreed. Two
 points that came up afterwards are at the end, after the results of the hidden-window trial. The
-switch, pairing and D-Bus interface are built, and so are `Find`, `Compose` and `Send` for WhatsApp,
-Element, Messenger, Telegram and NextCloud Talk. Keith has tried all five over D-Bus from a paired terminal,
-and they work. None of it is released.
+switch, pairing and D-Bus interface are built, and so are `Find`, `Compose` and `Send` for all six
+services. Keith has tried all six over D-Bus from a paired terminal, and they work. None of it is released.
 
 What follows comes from reading Loft 1.1.0's code, not from trying any of this on live pages,
 unless it says otherwise.
@@ -389,6 +388,43 @@ From Talk's source, but not tried:
 - **Formatting is applied.** `*word*` shows as italics.
 - **Groups, voice rooms and chats on somebody else's server** take the same route as the chats we tested, so Loft
   allows them.
+
+## How Slack differs
+
+Slack's server has a documented interface for listing chats and sending messages, and Loft uses that through
+Slack's own page. It doesn't open the chat or type anything to send. We tested it on 27 December 2026 in Keith's
+own direct message to himself and in a private channel with only him in it, with the window hidden. Each message
+arrived once, word for word.
+`Send` returned in about 0.4 seconds with the server's confirmation.
+
+- **Channels work, and so should group chats.** Group chats take the same route as the channel we tested, but we
+  haven't tried one. Both have the type `group`, and `Find` doesn't say how many people are in them. A message to a
+  channel reaches everybody there, so please have Ari read its name back before sending. `Failed` can mean that the
+  channel is archived, or that the user may not post in it.
+- **`Compose` refuses a text that would notify people.** In channels and group chats Slack turns "@here", "@channel"
+  and "@gail" in the message box into real mentions, so pressing send would notify them. Loft takes the text out
+  again and returns `UnsafeText`. `Send` delivers the same text as plain words and notifies nobody that way.
+- **`Compose` refuses a text that starts with "/"** with `UnsafeText`, because Slack would run it as a command when
+  the user presses send. `Send` delivers the same text literally.
+- **`Compose` leaves curly quotes.** Slack turns straight quotes and apostrophes into curly ones in the message box,
+  as it does while the user types. `Send` keeps them as they are.
+- **`Unconfirmed` should be rare,** as with Talk. Loft gives each message an id and asks the server for it if the
+  answer gets lost.
+- **Drafts and typing are never in the way.** `Send` doesn't return `DraftInTheWay` or `Busy` for Slack. `Compose`
+  still can: it won't leave a chat where the user is editing a message.
+- **Names.** People can have a display name and a full name. If neither covers the other, the title is
+  "Display Name (Full Name)", and either one finds the person. The user's chat with themselves is "Their Name (you)".
+- **One name can match several chats.** A group chat without a name is listed by the names of the others in it, so
+  "Gail" can find her direct message and every group chat she is in. Direct messages always come first.
+- **`detail`** is the person's Slack user name. Channels and group chats have none.
+- **`complete` is usually true.** Loft reads the whole list. Archived channels and closed accounts aren't listed.
+- **`NotSignedIn` can come back after every restart.** Some workspaces sign people out when Slack closes, and for Slack,
+  quitting Loft counts as closing it. The user then has to sign in to
+  Slack in Loft again.
+- **`Send` mentions nobody and applies no formatting.** "@gail", "@here" and `*word*` arrive exactly like that.
+  Links do work as links.
+
+We haven't tested whether `Send` marks the chat as read.
 
 ## Two points for Ari
 

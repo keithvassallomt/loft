@@ -33,6 +33,7 @@ const SUPPORT: Readonly<Record<string, readonly Capability[]>> = {
   messenger: ['find', 'compose', 'send'],
   telegram: ['find', 'compose', 'send'],
   talk: ['find', 'compose', 'send'],
+  slack: ['find', 'compose', 'send'],
 };
 
 const DOING: Record<Capability, string> = {

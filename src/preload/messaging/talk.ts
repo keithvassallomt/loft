@@ -2,6 +2,7 @@ import type { ChatEntry, ChatList } from '../../shared/messagingWire';
 import { caretToEnd, DRAFT_SETTLE_MS, EDIT_MS, POLL_MS, type Win } from './box';
 import { CONNECT_MS, lastCheck, notConnected } from './connection';
 import { PageError, type JobContext, type MessagingPage } from './page';
+import { request } from './request';
 
 /**
  * Finding a chat, writing in it and sending on NextCloud Talk, in a page nobody can see.
@@ -66,29 +67,12 @@ interface Answer { status: number; data: unknown }
 async function ask(
   win: TalkWindow, path: string, ctx: Pick<JobContext, 'sleep' | 'check'>, until: number, body?: object,
 ): Promise<Answer | null> {
-  const stop = new win.AbortController();
-  let answer: Answer | null | undefined;
-  win.fetch(`${typeof win.OC?.webroot === 'string' ? win.OC.webroot : ''}${API}${path}`, {
+  const reply = await request(win, `${typeof win.OC?.webroot === 'string' ? win.OC.webroot : ''}${API}${path}`, {
     method: body ? 'POST' : 'GET',
     headers: { 'OCS-APIRequest': 'true', Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
-    cache: 'no-store',
-    signal: stop.signal,
-  }).then(async (res) => {
-    const json = await res.json().catch(() => null) as { ocs?: { data?: unknown } } | null;
-    answer = { status: res.status, data: json?.ocs?.data };
-  }).catch(() => { answer = null; });
-  try {
-    while (answer === undefined) {
-      if (Date.now() >= until) return null;
-      ctx.check();
-      await ctx.sleep(POLL_MS);
-    }
-    return answer;
-  } finally {
-    // So that a message we have given up on doesn't leave this computer later.
-    stop.abort();
-  }
+  }, ctx, until);
+  return reply && { status: reply.status, data: (reply.json as { ocs?: { data?: unknown } } | null)?.ocs?.data };
 }
 
 // --- Chats --------------------------------------------------------------------------------

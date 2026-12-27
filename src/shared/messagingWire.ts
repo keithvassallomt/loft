@@ -25,7 +25,7 @@ export type PageJob =
  * `Unconfirmed`: send was pressed, and the page never showed that the service took the message.
  */
 export type PageErrorCode =
-  | 'NotSignedIn' | 'NotFound' | 'DraftInTheWay' | 'Busy' | 'Timeout' | 'Failed' | 'Unconfirmed';
+  | 'NotSignedIn' | 'UnsafeText' | 'NotFound' | 'DraftInTheWay' | 'Busy' | 'Timeout' | 'Failed' | 'Unconfirmed';
 
 /**
  * `deadline` is a time on the wall clock (`Date.now()`), which main and the page share. It can't
