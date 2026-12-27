@@ -23,8 +23,12 @@ export interface HelperInstallDeps {
 /**
  * Ensure the GNOME Shell helper is available, installing it from EGO on request.
  * Never throws: a missing/erroring GNOME Shell just leaves Loft on the SNI fallback.
+ *
+ * `mayAsk` is false for a `--minimized` launch, which must put nothing on screen. The question
+ * would also hold up the rest of the start, and with it the D-Bus name that a program which
+ * started Loft is waiting for. The next ordinary launch asks instead.
  */
-export async function ensureGnomeHelper(deps: HelperInstallDeps): Promise<void> {
+export async function ensureGnomeHelper(deps: HelperInstallDeps, opts: { mayAsk: boolean }): Promise<void> {
   try { deps.installSymbolicIcon(); } catch (e) { console.debug('installSymbolicIcon failed:', e); }
 
   let info: Record<string, unknown>;
@@ -34,6 +38,7 @@ export async function ensureGnomeHelper(deps: HelperInstallDeps): Promise<void> 
     return; // GNOME Shell not answering → SNI fallback, no prompt
   }
   if (info && Object.keys(info).length > 0) return; // already installed (any state)
+  if (!opts.mayAsk) return;
 
   let accepted = false;
   try { accepted = await deps.prompt(); } catch { return; }

@@ -1,0 +1,5 @@
+# Lets another program start Loft by calling it over D-Bus. Nothing comes on screen.
+# This is the deb's and rpm's copy (electron-builder.yml). The Flatpak has its own in data/.
+[D-BUS Service]
+Name=chat.loft.Loft
+Exec=/opt/Loft/loft --minimized

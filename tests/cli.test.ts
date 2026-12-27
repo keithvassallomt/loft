@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseArgs } from '../src/main/cli';
+import { parseArgs, secondLaunchAction } from '../src/main/cli';
 
 describe('parseArgs', () => {
   it('defaults to no service, not verbose, not minimized', () => {
@@ -21,5 +21,16 @@ describe('parseArgs', () => {
   });
   it('parses -v alias for verbose', () => {
     expect(parseArgs(['electron', '.', '-v']).verbose).toBe(true);
+  });
+});
+
+describe('secondLaunchAction', () => {
+  it('brings something forward on an ordinary second launch', () => {
+    expect(secondLaunchAction({ minimized: false, hasService: false })).toBe('show-window');
+    expect(secondLaunchAction({ minimized: false, hasService: true })).toBe('show-service');
+  });
+  it('shows nothing when the second launch is --minimized', () => {
+    expect(secondLaunchAction({ minimized: true, hasService: false })).toBe('nothing');
+    expect(secondLaunchAction({ minimized: true, hasService: true })).toBe('load-service');
   });
 });

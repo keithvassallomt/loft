@@ -26,3 +26,11 @@ linux:
       StartupWMClass: chat.loft.Loft
       Categories: Network;InstantMessaging;Chat;
       Keywords: WhatsApp;Messenger;Slack;Telegram;Element;Chat;
+# Starts Loft, minimized to the tray, when another program calls it over D-Bus. The AppImage
+# has no equivalent: it is not installed, so there is no fixed path to start.
+deb:
+  fpm:
+    - data/native/chat.loft.Loft.service=/usr/share/dbus-1/services/chat.loft.Loft.service
+rpm:
+  fpm:
+    - data/native/chat.loft.Loft.service=/usr/share/dbus-1/services/chat.loft.Loft.service

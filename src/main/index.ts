@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { existsSync, mkdirSync, writeFileSync, rmSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { homedir } from 'node:os';
-import { parseArgs } from './cli';
+import { parseArgs, secondLaunchAction } from './cli';
 import { enableChromiumFeatures } from './chromiumFeatures';
 import { getKind, KINDS, ServiceKind, effectiveUrl } from './registry';
 import { configPath, backupConfigPath, corruptConfigPath, LoftConfig, reopenDetachedEnabled, effectiveAutoOpen } from './config';
@@ -1065,11 +1065,18 @@ if (isPrimaryInstance) {
     // A manual second launch loads the "On launching Loft" set (unless it is itself
     // --minimized). Most reveals below funnel through loft.open()'s onOpen, but a launch that
     // opens only a *detached* service's own window never calls open(), so trigger it here too.
-    if (!parseArgs(argv).minimized) loadLaunchServices();
+    const { minimized } = parseArgs(argv);
+    if (!minimized) loadLaunchServices();
     const def = resolveServiceFromArgs(argv);
+    const action = secondLaunchAction({ minimized, hasService: def !== undefined });
+    if (action === 'nothing') return;
     // Same two branches as the CLI below — a second launch must never build a duplicate
     // window for a service that is already living somewhere.
-    if (def) { showService(def); return; }
+    if (def) {
+      if (action === 'show-service') showService(def);
+      else if (!hostOf(def.id)) placeService(def, true);
+      return;
+    }
     // Raise the Loft window WITHOUT touching its selection — unlike the CLI's no-service
     // branch further down, this is "bring it back", not "start fresh". showManager() is
     // only correct there (a brand-new window has nothing selected, so the manager IS the
@@ -2100,7 +2107,7 @@ if (isPrimaryInstance) {
       await ensureGnomeHelper(defaultHelperInstallDeps({
         dataHome,
         resourcesDir: join(__dirname, '..', 'assets'),
-      }));
+      }), { mayAsk: !parseArgs(process.argv).minimized });
     }
 
     // One combined "Loft" tray icon for all services — SNI (Stage 3a) or, on

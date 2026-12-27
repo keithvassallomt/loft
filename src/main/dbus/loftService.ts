@@ -129,7 +129,6 @@ export function createExportRegistry<T>(sink: ExportSink<T>) {
 
 export async function startLoftDbusService(deps: LoftServiceDeps, messaging: Messaging): Promise<LoftDbus> {
   const bus = dbus.sessionBus();
-  await bus.requestName(BUS, 0);
   bus.export('/chat/loft/Loft', new LoftRootObject(deps));
   const messagingObject = new LoftMessagingObject(messaging);
   bus.export('/chat/loft/Loft', messagingObject);
@@ -152,5 +151,12 @@ export async function startLoftDbusService(deps: LoftServiceDeps, messaging: Mes
   // Per INSTANCE, not per registry entry: an uninstalled service no longer has a D-Bus
   // object, and a second account gets its own.
   for (const inst of deps.instances()) api.exportInstance(inst);
+
+  // Last, once everything is exported. When a call starts Loft, the bus holds that call and
+  // delivers it the moment the name is taken, so an object exported later would miss it.
+  const reply = await bus.requestName(BUS, 0);
+  if (reply !== dbus.RequestNameReply.PRIMARY_OWNER) {
+    console.warn(`${BUS} belongs to another program, so calls will not reach this Loft (reply ${reply})`);
+  }
   return api;
 }

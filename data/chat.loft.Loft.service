@@ -1,0 +1,6 @@
+# Lets another program start Loft by calling it over D-Bus. Nothing comes on screen.
+# This is the Flatpak's copy: Flatpak turns Exec into a `flatpak run` command when it installs.
+# The deb and rpm install data/native/chat.loft.Loft.service instead.
+[D-BUS Service]
+Name=chat.loft.Loft
+Exec=/app/bin/loft --minimized

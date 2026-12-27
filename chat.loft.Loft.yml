@@ -145,6 +145,9 @@ modules:
       - install -Dm644 data/chat.loft.Loft.desktop /app/share/applications/chat.loft.Loft.desktop
       - install -Dm644 data/chat.loft.Loft.metainfo.xml /app/share/metainfo/chat.loft.Loft.metainfo.xml
       - install -Dm644 build/icon.png /app/share/icons/hicolor/512x512/apps/chat.loft.Loft.png
+      # Starts Loft, minimized to the tray, when another program calls it over D-Bus. Flatpak
+      # exports it because its name is the app id. Needs no finish-arg.
+      - install -Dm644 data/chat.loft.Loft.service /app/share/dbus-1/services/chat.loft.Loft.service
     sources:
       # This manifest is uploaded to FriendlyHub verbatim, and FriendlyHub builds it in a
       # directory holding ONLY the manifest + its companion files — there is no checkout.
