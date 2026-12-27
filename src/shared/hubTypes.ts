@@ -55,6 +55,19 @@ export interface HubGlobals {
   autostartFix: AutostartFix;
   debug: boolean;
   iconEpoch: number;
+  connectedApps: HubConnectedApps;
+}
+
+/** Why a pairing code stopped working without being used. */
+export type PairingEnded = 'expired' | 'too-many-tries';
+
+/** Connected Apps, as the settings page sees it. Never carries a token or its hash. */
+export interface HubConnectedApps {
+  enabled: boolean;
+  apps: { id: string; name: string; pairedAt: number }[];
+  /** The one-time code on show, or null. `expiresAt` is milliseconds since the epoch. */
+  pairing: { code: string; expiresAt: number } | null;
+  pairingEnded: PairingEnded | null;
 }
 export interface HubState { services: HubService[]; kinds: HubKind[]; globals: HubGlobals; }
 
@@ -68,5 +81,5 @@ export interface ServicePatch {
   customUrl?: string;
   launcher?: boolean;
 }
-export interface GlobalPatch { trayBackend?: TrayBackend; debug?: boolean }
+export interface GlobalPatch { trayBackend?: TrayBackend; debug?: boolean; connectedApps?: boolean }
 export interface RecoverOpts { clearCaches: boolean }

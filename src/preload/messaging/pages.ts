@@ -1,0 +1,10 @@
+import type { MessagingPage } from './page';
+import { whatsappPage } from './whatsapp';
+
+/**
+ * The kinds Loft knows how to find chats and write in, by KIND. What a paired app is told it can
+ * do is decided in src/main/messaging.ts; this is only where the code for it lives.
+ */
+export const MESSAGING_PAGES: Readonly<
+  Record<string, ((doc: Document, win: Window) => MessagingPage) | undefined>
+> = { whatsapp: whatsappPage };

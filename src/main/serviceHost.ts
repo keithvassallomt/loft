@@ -13,6 +13,7 @@
  * being the second implementer. Keep this interface window-free by hand until then.
  */
 import type { ServiceKind } from './registry';
+import type { PageRequest } from '../shared/messagingWire';
 
 export interface ServiceHost {
   /** Which service this host is showing. A rail entry has an id and a display name
@@ -52,6 +53,11 @@ export interface ServiceHost {
    *  back over the `service:health` IPC channel, routed by webContents like every other
    *  page->main message. Page-shaped, not window-shaped: a rail tab answers it too. */
   pingHealth(): void;
+  /** Hand this service's page a job from another program (see messagingDriver.ts). */
+  askPage(request: PageRequest): void;
+  /** Put the keyboard in this service's page. show() raises the window but leaves the
+   *  keyboard wherever it was inside it. */
+  focusPage(): void;
   /** Is this service's page making sound — i.e. in a call? The liveness monitor refuses to
    *  reload one that is. */
   isAudible(): boolean;

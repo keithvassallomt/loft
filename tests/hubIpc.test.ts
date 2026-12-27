@@ -24,6 +24,9 @@ function deps(over: Partial<HubIpcDeps> = {}): HubIpcDeps {
     setServiceIcon: vi.fn(async () => ({ ok: false, error: 'not implemented' })),
     setGlobal: vi.fn(),
     recoverService: vi.fn(),
+    startPairing: vi.fn(),
+    cancelPairing: vi.fn(),
+    removeConnectedApp: vi.fn(),
     quit: vi.fn(),
     ...over,
   };
@@ -46,6 +49,9 @@ describe('registerHubIpc', () => {
     ipc.fire('hub:setServiceSetting', { id: 'slack', patch: { dnd: true } });
     ipc.fire('hub:setGlobal', { trayBackend: 'sni' });
     ipc.fire('hub:recoverService', { id: 'slack', opts: { clearCaches: true } });
+    ipc.fire('hub:startPairing');
+    ipc.fire('hub:cancelPairing');
+    ipc.fire('hub:removeConnectedApp', 'a1');
     ipc.fire('hub:quit');
     expect(d.openService).toHaveBeenCalledWith('slack');
     expect(d.addService).toHaveBeenCalledWith('talk', 'x');
@@ -53,6 +59,9 @@ describe('registerHubIpc', () => {
     expect(d.setServiceSetting).toHaveBeenCalledWith('slack', { dnd: true });
     expect(d.setGlobal).toHaveBeenCalledWith({ trayBackend: 'sni' });
     expect(d.recoverService).toHaveBeenCalledWith('slack', { clearCaches: true });
+    expect(d.startPairing).toHaveBeenCalled();
+    expect(d.cancelPairing).toHaveBeenCalled();
+    expect(d.removeConnectedApp).toHaveBeenCalledWith('a1');
     expect(d.quit).toHaveBeenCalled();
   });
 

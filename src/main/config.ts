@@ -6,6 +6,7 @@ import type { AutoOpen } from '../shared/hubTypes';
 import { clampZoom } from './zoom';
 import { services as gridServices, RATIO_MIN, RATIO_MAX, type GridNode } from './gridTree';
 import { sanitizeBubbles, type Bubble } from './bubbles';
+import { sanitizeConnectedApps, type ConnectedAppsConfig } from './connectedApps';
 
 /** A window's position and size. The Loft window uses this; zoom is per service. */
 export interface Bounds {
@@ -79,6 +80,8 @@ export interface LoftConfig {
    * but kept its data would be asked to undo that at every single launch.
    */
   adoptDeclined?: boolean;
+  /** Which other programs may find chats and send messages. Absent means off, none paired. */
+  connectedApps?: ConnectedAppsConfig;
 }
 
 export function defaultConfig(): LoftConfig {
@@ -286,6 +289,8 @@ export function parseConfigValue(parsed: Partial<LoftConfig>): LoftConfig {
   // convention `autoOpen` and `globalDnd` follow.
   const bubbles = sanitizeBubbles(parsed.bubbles);
   if (bubbles.length) base.bubbles = bubbles;
+  const connectedApps = sanitizeConnectedApps(parsed.connectedApps);
+  if (connectedApps) base.connectedApps = connectedApps;
   return base;
 }
 

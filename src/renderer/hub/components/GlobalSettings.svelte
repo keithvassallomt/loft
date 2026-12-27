@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { HubState, TrayBackend } from '../../../shared/hubTypes';
+  import ConnectedApps from './ConnectedApps.svelte';
   let { state }: { state: HubState } = $props();
   const g = $derived(state.globals);
 </script>
@@ -25,6 +26,8 @@
     onchange={(e) => window.loftHub.setGlobal({ debug: e.currentTarget.checked })} />
   <span>Developer mode <em>Shift+right-click a service to open the Chromium developer menu (inspect element, DevTools).</em></span>
 </label>
+
+<ConnectedApps apps={g.connectedApps} />
 
 <style>
   h2 { margin: 8px 0 16px; }

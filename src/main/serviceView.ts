@@ -11,6 +11,7 @@ import { clampZoom } from './zoom';
 import { createStuckWatcher, clearServiceCaches, startInitialLoad } from './recovery';
 import { clearIndexedDb, originOf } from './storageRepair';
 import { classifyNavigation, classifyWindowOpen, isExternallyOpenable } from './links';
+import { REQUEST_CHANNEL, type PageRequest } from '../shared/messagingWire';
 
 /**
  * One service's web view and every policy that belongs to the service rather than
@@ -65,6 +66,11 @@ export interface ServiceView {
   notifyClick(notifyId: number, epoch: string): void;
   /** Ask the page for a liveness snapshot; the answer arrives on `service:health`. */
   pingHealth(): void;
+  /** Hand the page a job from another program (messagingDriver.ts). The answer arrives on
+   *  `messaging:reply`. Lost without a trace while the page loads, so the driver repeats it. */
+  askPage(request: PageRequest): void;
+  /** Put the keyboard in the page. Only for when the user is being shown this service. */
+  focusPage(): void;
   /** Is the page making sound? A service in a call must never be reloaded under the user. */
   isAudible(): boolean;
   /** Navigate, hiding any stale recovery overlay and re-arming stuck detection. */
@@ -387,6 +393,8 @@ export function createServiceView(def: ServiceInstance, cfg: LoftConfig): Servic
     openConversation: (key) => safeSend(serviceView, 'bubble:open', { key }),
     notifyClick: (notifyId, epoch) => safeSend(serviceView, 'service:notify-click', { notifyId, epoch }),
     pingHealth: () => safeSend(serviceView, 'service:health-ping'),
+    askPage: (request) => safeSend(serviceView, REQUEST_CHANNEL, request),
+    focusPage: () => { if (!serviceView.webContents.isDestroyed()) serviceView.webContents.focus(); },
     // A destroyed webContents throws rather than answering; the monitor treats false as
     // "reloadable", which is right for a page that no longer exists.
     isAudible: () => {

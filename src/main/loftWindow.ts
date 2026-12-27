@@ -631,6 +631,8 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
         setCanPin: () => {},
         notifyClick: (n, e) => sv.notifyClick(n, e),
         pingHealth: () => sv.pingHealth(),
+        askPage: (r) => sv.askPage(r),
+        focusPage: () => sv.focusPage(),
         isAudible: () => sv.isAudible(),
         loadUrl: (u) => sv.loadUrl(u),
         reload: () => sv.reload(),

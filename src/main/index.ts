@@ -19,6 +19,10 @@ import { startNotifications, Notifications } from './notifications';
 import { createShellHelperClient } from './gnome/shellHelper';
 import { registerSessionClient } from './gnome/sessionClient';
 import { startLoftDbusService, type LoftServiceDeps, type LoftDbus } from './dbus/loftService';
+import { createConnectedApps } from './connectedApps';
+import { createMessaging, capabilitiesOf } from './messaging';
+import { createMessagingDriver } from './messagingDriver';
+import { REPLY_CHANNEL, type PageReply } from '../shared/messagingWire';
 import { ensureGnomeHelper, defaultHelperInstallDeps } from './gnome/helperInstall';
 import { isGnome, isKde, resolveTrayBackend } from './trayBackend';
 import { createKwinClient, type KwinClient } from './kde/kwin';
@@ -450,6 +454,7 @@ function hubState(): HubState {
     autostartBlocked: wantsAutostart(config.services) && !isAutostartEnabled(),
     autostartFix: autostartFixFor(),
     iconEpoch,
+    connectedApps: connectedApps.state(),
   });
 }
 
@@ -461,6 +466,35 @@ function hubState(): HubState {
  * a hidden-but-subscribed manager stays current, so showManager() has nothing to re-fetch.
  */
 function notifyHub(): void { loft?.sendManager('hub:state', hubState()); }
+
+/** Which other programs may find chats and send messages (docs/ari-messaging-reply.md). */
+const connectedApps = createConnectedApps({
+  config,
+  save: () => configStore.save(),
+  onChange: () => notifyHub(),
+  onEnabledChange: (enabled) => dbusApi?.announceMessagingEnabled(enabled),
+  now: () => Date.now(),
+  setTimer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; },
+  clearTimer: (h) => clearTimeout(h as NodeJS.Timeout),
+});
+
+/** Carries out a connected app's calls in the services' own pages. */
+const messagingDriver = createMessagingDriver({
+  // Minimized: a sleeping service is loaded into the rail (or its own hidden window) and
+  // nothing comes on screen. The user is in another app, and has to stay there.
+  load: (account) => { if (!hostOf(account.id)) placeService(account, true); },
+  post: (id, request) => hostOf(id)?.askPage(request),
+  reveal: (account) => showService(account).focusPage(),
+  now: () => Date.now(),
+  setTimer: (fn, ms) => setTimeout(fn, ms),
+  clearTimer: (h) => clearTimeout(h as NodeJS.Timeout),
+});
+const messaging = createMessaging({
+  apps: connectedApps,
+  instances: () => listServices(),
+  capabilities: capabilitiesOf,
+  driver: messagingDriver,
+});
 
 /** Create (or reuse) a service's OWN window. Reached only through placeService — go via
  *  that (or showService), so nothing can duplicate an attached service into a window. */
@@ -498,7 +532,9 @@ function openService(def: ServiceInstance, minimized: boolean, view?: ServiceVie
   // plain name — seed it from currentBadge so it isn't briefly countless.
   sw.setBadge(config.services[def.id]?.badgesEnabled === false ? 0 : (currentBadge.get(def.id) ?? 0));
   syncLoftWindows();
-  focusExternal(def.displayName);
+  // Not when minimized: there is no window on screen to focus, and asking for one could take
+  // the keyboard from whatever the user is doing.
+  if (!minimized) focusExternal(def.displayName);
   tray?.addService({ id: def.id, displayName: def.displayName, segment: dbusSegmentFor(def.id, config), dnd: config.services[def.id]?.dnd ?? false });
   tray?.setRunning(def.id, true);
   tray?.setVisible(def.id, sw.isVisible());
@@ -737,6 +773,7 @@ function quitService(id: string): void {
   notConnecting.delete(id);
   unreadableData.delete(id);
   liveness?.forget(id);
+  messagingDriver.stopped(id);
   bgStatus?.refresh();
   loft?.refreshRail();
   loft?.refreshTitlebar();
@@ -1577,6 +1614,7 @@ if (isPrimaryInstance) {
         // config.debug at construction (serviceView.ts), so sleeping ones need no push.
         for (const id of Object.keys(config.services)) hostOf(id)?.setDebug(patch.debug);
       }
+      if (patch.connectedApps !== undefined) connectedApps.setEnabled(patch.connectedApps);
       notifyHub();
     },
     recoverService: (id, opts) => {
@@ -1585,6 +1623,9 @@ if (isPrimaryInstance) {
       if (host) { void host.clearAndReload(); return; }
       void clearServiceCaches(session.fromPartition(`persist:${id}`));
     },
+    startPairing: () => connectedApps.startPairing(),
+    cancelPairing: () => connectedApps.cancelPairing(),
+    removeConnectedApp: (id) => connectedApps.removeApp(id),
     quit: () => { quitting = true; app.quit(); },
   });
 
@@ -1613,6 +1654,14 @@ if (isPrimaryInstance) {
     if (!snapshot || typeof snapshot !== 'object') return;
     const sw = findBySenderId(e.sender.id);
     if (sw) liveness?.report(sw.def.id, snapshot);
+  });
+
+  // A page's answer to a connected app's call (messagingDriver.ts). Routed by webContents,
+  // so one service can't answer for another.
+  ipcMain.on(REPLY_CHANNEL, (e, reply?: PageReply) => {
+    if (!reply || typeof reply !== 'object') return;
+    const sw = findBySenderId(e.sender.id);
+    if (sw) messagingDriver.reply(sw.def.id, reply);
   });
 
   // A service's page cannot read some of its own saved data back: an IndexedDB value whose
@@ -2361,7 +2410,7 @@ if (isPrimaryInstance) {
         // D-Bus object, and a second account of one kind needs its own.
         instances: () => listServices(),
       };
-      dbusApi = await startLoftDbusService(loftDeps);
+      dbusApi = await startLoftDbusService(loftDeps, messaging);
     } catch (err) {
       console.error('Failed to start chat.loft.Loft D-Bus service:', err);
     }
@@ -2376,6 +2425,7 @@ if (isPrimaryInstance) {
       // A host that has gone away between the ping and the verdict answers false, which
       // reads as "reloadable" — reload() then no-ops on the same missing host.
       isAudible: (id) => hostOf(id)?.isAudible() ?? false,
+      isInUse: (id) => messagingDriver.isActive(id),
       reload: (id) => hostOf(id)?.reload(),
       setGivenUp: (id, givenUp) => {
         if (givenUp) notConnecting.add(id); else notConnecting.delete(id);

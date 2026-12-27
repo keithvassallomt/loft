@@ -14,6 +14,9 @@ declare global {
       setServiceIcon(id: string, choice: string): Promise<OpResult>;
       setGlobal(patch: GlobalPatch): void;
       recoverService(id: string, opts: RecoverOpts): void;
+      startPairing(): void;
+      cancelPairing(): void;
+      removeConnectedApp(id: string): void;
       quit(): void;
       onSelect(cb: (id: string) => void): () => void;
     };

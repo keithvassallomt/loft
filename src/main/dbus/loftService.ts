@@ -1,5 +1,7 @@
 import * as dbus from 'dbus-next';
 import type { ServiceInstance } from '../instances';
+import type { Messaging } from '../messaging';
+import { LoftMessagingObject } from './messagingService';
 
 const { Interface, ACCESS_READ } = dbus.interface;
 const BUS = 'chat.loft.Loft';
@@ -77,6 +79,8 @@ export function objectPathFor(segment: string): string {
 export interface LoftDbus {
   exportInstance(inst: ServiceInstance): void;
   unexportInstance(inst: ServiceInstance): void;
+  /** Signal that the Connected Apps switch moved. */
+  announceMessagingEnabled(enabled: boolean): void;
 }
 
 /** Where createExportRegistry sends the objects it decides to (un)export. Real callers
@@ -123,10 +127,12 @@ export function createExportRegistry<T>(sink: ExportSink<T>) {
   };
 }
 
-export async function startLoftDbusService(deps: LoftServiceDeps): Promise<LoftDbus> {
+export async function startLoftDbusService(deps: LoftServiceDeps, messaging: Messaging): Promise<LoftDbus> {
   const bus = dbus.sessionBus();
   await bus.requestName(BUS, 0);
   bus.export('/chat/loft/Loft', new LoftRootObject(deps));
+  const messagingObject = new LoftMessagingObject(messaging);
+  bus.export('/chat/loft/Loft', messagingObject);
 
   const registry = createExportRegistry<LoftServiceObject>({
     export: (path, obj) => bus.export(path, obj),
@@ -140,6 +146,7 @@ export async function startLoftDbusService(deps: LoftServiceDeps): Promise<LoftD
     unexportInstance(inst) {
       registry.unexportInstance(inst);
     },
+    announceMessagingEnabled: (enabled) => messagingObject.announceEnabled(enabled),
   };
 
   // Per INSTANCE, not per registry entry: an uninstalled service no longer has a D-Bus

@@ -112,6 +112,8 @@ export type HealthAction =
   | 'reload'
   /** Making sound — a call. Never yank one. */
   | 'skip-audible'
+  /** Another program is finding a chat or writing a message in it right now. */
+  | 'skip-in-use'
   /** The user is part-way through typing. The one thing a reload really destroys. */
   | 'skip-draft'
   /** The page loaded moments ago; it has not had time to connect yet. */
@@ -130,6 +132,8 @@ export interface HealthInput {
   /** The page's answer, or null when it did not answer within the probe timeout. */
   snapshot: HealthSnapshot | null;
   audible: boolean;
+  /** A connected app's call is running in the page (messagingDriver.ts). */
+  inUse: boolean;
   /** Silence longer than this is stale. */
   staleAfterMs: number;
   /** A page younger than this is never judged — it is still connecting. */
@@ -140,7 +144,7 @@ export interface HealthInput {
 }
 
 export function healthAction(input: HealthInput): HealthAction {
-  const { snapshot, audible, staleAfterMs, freshMs, now, lastReloadAt, cooldownMs } = input;
+  const { snapshot, audible, inUse, staleAfterMs, freshMs, now, lastReloadAt, cooldownMs } = input;
 
   // Cooldown first, and ahead of everything including the unresponsive case, so that no
   // verdict can reload one service twice in quick succession. It only SPACES reloads out:
@@ -150,6 +154,9 @@ export function healthAction(input: HealthInput): HealthAction {
   // A call is the one thing worth more than a fresh connection. Checked before the
   // no-answer case too — a page busy with WebRTC is exactly one that might miss a ping.
   if (audible) return 'skip-audible';
+  // Such a call ends within 30 seconds, and the next sweep looks again. Reloading under it
+  // could drop a message between pressing send and seeing whether it went.
+  if (inUse) return 'skip-in-use';
 
   // No answer at all: the renderer is wedged or gone. There is no draft to protect in a
   // page that cannot reply, and nothing else will rescue it.
@@ -180,6 +187,8 @@ export interface LivenessDeps {
   ping(id: string): void;
   /** Is this service's page making sound (i.e. in a call)? */
   isAudible(id: string): boolean;
+  /** Is a connected app's call running in this service's page? */
+  isInUse(id: string): boolean;
   reload(id: string): void;
   /**
    * The monitor has given up on a service (true), or it has started receiving data again
@@ -318,6 +327,7 @@ export function createLivenessMonitor(
       const action = healthAction({
         snapshot,
         audible: deps.isAudible(id),
+        inUse: deps.isInUse(id),
         staleAfterMs,
         freshMs: tuning.freshMs,
         now,

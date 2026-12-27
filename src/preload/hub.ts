@@ -12,6 +12,9 @@ export interface LoftHub {
   setServiceIcon(id: string, choice: string): Promise<OpResult>;
   setGlobal(patch: GlobalPatch): void;
   recoverService(id: string, opts: RecoverOpts): void;
+  startPairing(): void;
+  cancelPairing(): void;
+  removeConnectedApp(id: string): void;
   quit(): void;
   /** Main asks the manager to open a specific service's settings (rail right-click → Settings…). */
   onSelect(cb: (id: string) => void): () => void;
@@ -34,6 +37,9 @@ export function buildBridge(ipc: IpcRenderer): LoftHub {
     setServiceIcon: (id, choice) => ipc.invoke('hub:setServiceIcon', { id, choice }),
     setGlobal: (patch) => ipc.send('hub:setGlobal', patch),
     recoverService: (id, opts) => ipc.send('hub:recoverService', { id, opts }),
+    startPairing: () => ipc.send('hub:startPairing'),
+    cancelPairing: () => ipc.send('hub:cancelPairing'),
+    removeConnectedApp: (id) => ipc.send('hub:removeConnectedApp', id),
     quit: () => ipc.send('hub:quit'),
     onSelect: (cb) => {
       const handler = (_e: unknown, id: string) => cb(id);

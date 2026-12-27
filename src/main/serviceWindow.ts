@@ -191,6 +191,8 @@ export function createServiceWindow(
     setCanPin: (v: boolean) => { canPin = v; safeSend(titlebar, 'titlebar:set-can-pin', v); },
     notifyClick: (notifyId: number, epoch: string) => sv.notifyClick(notifyId, epoch),
     pingHealth: () => sv.pingHealth(),
+    askPage: (request) => sv.askPage(request),
+    focusPage: () => sv.focusPage(),
     isAudible: () => sv.isAudible(),
     loadUrl: (url: string) => sv.loadUrl(url),
     reload: () => sv.reload(),

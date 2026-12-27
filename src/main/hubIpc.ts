@@ -17,6 +17,10 @@ export interface HubIpcDeps {
   setServiceIcon(id: string, choice: string): Promise<OpResult>;
   setGlobal(patch: GlobalPatch): void;
   recoverService(id: string, opts: RecoverOpts): void;
+  /** Connected Apps: show a one-time code, take it down again, or cut a paired app off. */
+  startPairing(): void;
+  cancelPairing(): void;
+  removeConnectedApp(id: string): void;
   quit(): void;
 }
 
@@ -30,5 +34,8 @@ export function registerHubIpc(ipc: Pick<IpcMain, 'handle' | 'on'>, deps: HubIpc
   ipc.handle('hub:setServiceIcon', (_e, m: { id: string; choice: string }) => deps.setServiceIcon(m.id, m.choice));
   ipc.on('hub:setGlobal', (_e, patch: GlobalPatch) => deps.setGlobal(patch));
   ipc.on('hub:recoverService', (_e, m: { id: string; opts: RecoverOpts }) => deps.recoverService(m.id, m.opts));
+  ipc.on('hub:startPairing', () => deps.startPairing());
+  ipc.on('hub:cancelPairing', () => deps.cancelPairing());
+  ipc.on('hub:removeConnectedApp', (_e, id: string) => deps.removeConnectedApp(id));
   ipc.on('hub:quit', () => deps.quit());
 }

@@ -1,7 +1,7 @@
 import type { ServiceKind } from './registry';
 import type { ServiceInstance } from './instances';
 import { effectiveAutoOpen, type LoftConfig } from './config';
-import type { AutostartFix, HubState, TrayBackend } from '../shared/hubTypes';
+import type { AutostartFix, HubConnectedApps, HubState, TrayBackend } from '../shared/hubTypes';
 
 export interface HubStateDeps {
   instances: readonly ServiceInstance[];
@@ -20,6 +20,7 @@ export interface HubStateDeps {
   /** Icon cache-buster (see HubGlobals.iconEpoch): the hub's own service list renders
    *  loft://icon/<id> and would otherwise keep the cached image after an icon change. */
   iconEpoch: number;
+  connectedApps: HubConnectedApps;
 }
 
 export function buildHubState(deps: HubStateDeps): HubState {
@@ -61,6 +62,7 @@ export function buildHubState(deps: HubStateDeps): HubState {
       autostartFix: deps.autostartFix,
       debug: deps.config.debug === true,
       iconEpoch: deps.iconEpoch,
+      connectedApps: deps.connectedApps,
     },
   };
 }

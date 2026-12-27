@@ -8,6 +8,9 @@ import { watchIndexedDb } from './health/storage';
 import { startConversationWatch } from './conversation/watch';
 import { CONVERSATION_ADAPTERS } from './conversation/adapters';
 import { executePlan } from './conversation/open';
+import { installFrameStandIn } from './messaging/frames';
+import { startMessagingBridge } from './messaging/bridge';
+import { MESSAGING_PAGES } from './messaging/pages';
 
 function readServiceId(): string {
   const arg = process.argv.find((a) => a.startsWith('--loft-service='));
@@ -30,6 +33,20 @@ if (serviceId) {
   // here for the same reason as the tracker: IndexedDB.open has to be wrapped before the
   // page opens its first database. Main decides whether to clear it (storageRepair.ts).
   watchIndexedDb(window, () => ipcRenderer.send('service:storage-unreadable'));
+
+  // Finding a chat and writing a message for another program (main decides whether one may).
+  // Here, ahead of the page's own scripts, because the frame stand-in has to be.
+  const messagingPage = Object.hasOwn(MESSAGING_PAGES, serviceId) ? MESSAGING_PAGES[serviceId] : undefined;
+  if (messagingPage) {
+    startMessagingBridge(messagingPage(document, window), {
+      ipc: ipcRenderer,
+      win: window,
+      doc: document,
+      frames: installFrameStandIn(window),
+      now: () => Date.now(),
+      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    });
+  }
 
   // `serviceId` here is the KIND — --loft-service carries the kind, never the instance id —
   // which is exactly what selects the adapter, the same way it selects the badge parser.

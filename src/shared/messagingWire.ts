@@ -1,0 +1,44 @@
+/**
+ * What main and a service's page say to each other while another program finds a chat or has a
+ * message written (docs/ari-messaging-reply.md). Shared so the two ends cannot drift.
+ */
+export type ChatType = 'person' | 'group' | 'unknown';
+
+export interface ChatEntry {
+  key: string;
+  title: string;
+  type: ChatType;
+  /** Something that tells this chat from another with the same title. Never from its messages. */
+  detail?: string;
+}
+
+/** `complete` is false whenever the page can't PROVE it listed the whole main chat list. */
+export interface ChatList { chats: ChatEntry[]; complete: boolean }
+
+export type PageJob =
+  | { op: 'list' }
+  | { op: 'compose'; key: string; text: string }
+  | { op: 'send'; key: string; text: string };
+
+/**
+ * The failures only a page can discover. Each one promises that nothing was sent, except
+ * `Unconfirmed`: send was pressed, and the page never showed that the service took the message.
+ */
+export type PageErrorCode =
+  | 'NotSignedIn' | 'NotFound' | 'DraftInTheWay' | 'Busy' | 'Timeout' | 'Failed' | 'Unconfirmed';
+
+/**
+ * `deadline` is a time on the wall clock (`Date.now()`), which main and the page share. It can't
+ * be a number of seconds left: a page that hung, or a computer that slept, would only start
+ * counting afterwards, and could press send long after the caller was told that nothing went.
+ */
+export interface PageRequest { id: number; job: PageJob; deadline: number }
+
+export type PageReply =
+  /** The page has the request. Main repeats a request until it hears this. */
+  | { id: number; kind: 'started' }
+  | { id: number; kind: 'done'; list?: ChatList }
+  | { id: number; kind: 'failed'; code: PageErrorCode; message: string };
+
+export const REQUEST_CHANNEL = 'messaging:request';
+export const REPLY_CHANNEL = 'messaging:reply';

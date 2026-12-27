@@ -157,6 +157,7 @@ describe('createWakeDetector', () => {
 describe('healthAction', () => {
   const base = {
     audible: false,
+    inUse: false,
     staleAfterMs: 90_000,
     freshMs: 30_000,
     now: 1_000_000,
@@ -185,6 +186,11 @@ describe('healthAction', () => {
     // that never answered, since WebRTC is exactly what would make it miss a ping.
     expect(healthAction({ ...base, audible: true, snapshot: snapshot({ lastActivityMs: 9e6 }) })).toBe('skip-audible');
     expect(healthAction({ ...base, audible: true, snapshot: null })).toBe('skip-audible');
+  });
+
+  it('never reloads a page a connected app is working in, even one that does not answer', () => {
+    expect(healthAction({ ...base, inUse: true, snapshot: snapshot({ lastActivityMs: 9e6 }) })).toBe('skip-in-use');
+    expect(healthAction({ ...base, inUse: true, snapshot: null })).toBe('skip-in-use');
   });
 
   it('never reloads out from under someone typing', () => {
@@ -247,6 +253,7 @@ function harness(opts: {
     services: () => opts.services ?? ['whatsapp', 'slack'],
     ping: (id) => pings.push(id),
     isAudible: opts.audible ?? (() => false),
+    isInUse: () => false,
     reload: (id) => reloads.push(id),
     setGivenUp: (id, g) => givenUp.push([id, g]),
     isOnline: () => online,
