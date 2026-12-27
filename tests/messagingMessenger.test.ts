@@ -507,19 +507,14 @@ describe('compose', () => {
     }
   });
 
-  it('writes in unencrypted groups too, which have an address of their own', async () => {
-    const { ui } = setUp({}, [...CHATS, { key: '2', type: 2, name: 'Team', people: [ME, GAIL, SAM] }]);
-    await compose('2', '@Gail hi');
-    expect(ui).toMatchObject({ open: '2', text: '@Gail hi', went: ['/messages/t/2/'], pressed: [] });
-  });
-
-  it('refuses the kinds of chat it has not been tried in', async () => {
-    const { ui } = setUp({}, [...CHATS, { key: '1', type: 1 }, { key: '16', type: 16, name: 'Secret' }]);
-    for (const key of ['1', '16']) {
-      expect(await errorOf(compose(key, 'hi'))).toBe('Failed');
-      expect(await errorOf(send(key, 'hi'))).toBe('Failed');
+  it('writes in every kind of chat, at the address its kind has', async () => {
+    const kinds: [number, string][] = [[1, '/messages/t/21/'], [2, '/messages/t/21/'], [15, '/messages/e2ee/t/21/'], [16, '/messages/e2ee/t/21/']];
+    for (const [type, address] of kinds) {
+      window.history.pushState(null, '', '/messages/');
+      const { ui } = setUp({}, [...CHATS, { key: '21', type, name: 'Team', people: type === 2 || type === 16 ? [ME, GAIL, SAM] : [ME, GAIL] }]);
+      await compose('21', '@Gail hi');
+      expect(ui, String(type)).toMatchObject({ open: '21', text: '@Gail hi', went: [address], pressed: [] });
     }
-    expect(ui.went).toEqual([]);
   });
 
   it('tells a chat that does not exist from one that may not be loaded', async () => {

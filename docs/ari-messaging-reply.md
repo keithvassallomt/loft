@@ -315,8 +315,8 @@ Loft writes in the message box and presses Send, as it does for WhatsApp. We tes
 2026 in an encrypted chat with one person and in an unencrypted group, with the window hidden. `Send`
 took between 1.3 and 1.8 seconds.
 
-- **Two kinds of chat are refused for now:** encrypted groups, and older, unencrypted chats with one
-  person. We had none to test in. `Find` still lists them, but `Compose` and `Send` return `Failed`.
+- **Two kinds of chat haven't been tried:** encrypted groups, and unencrypted chats with one contact, such as
+  a business page. They take the same route as the ones we tested, so Loft allows them.
 - **`complete` is usually false.** Loft searches about a year of chats. If nothing matches, please say
   that the chat may be an older one, not that it doesn't exist.
 - **The first `Find` after Loft starts is slow,** at around 10 seconds. Later ones take about two seconds
@@ -338,14 +338,17 @@ took between 1.3 and 1.8 seconds.
 ## How Telegram differs
 
 Loft sends through the part of Telegram's page that talks to its server, so it doesn't open the chat or
-type anything. We tested it on 27 December 2026, only in Keith's own Saved Messages, with the window
-hidden. Each message arrived once, word for word. `Send` returned in about 0.5 seconds with the server's
+type anything. We tested it on 27 December 2026, only in Keith's own Saved Messages and in a group with
+only him in it, both before and after Telegram turned it into a "supergroup", with the window hidden. Each message arrived once, word for word. `Send` returned in about 0.5 seconds with the server's
 confirmation. Chats with other people take the same route, but we haven't tried one.
 
 - **Drafts and typing are never in the way.** `Send` doesn't return `DraftInTheWay` or `Busy` for Telegram.
   `Compose` still can.
-- **Groups are refused for now.** `Find` lists them, but `Compose` and `Send` return `Failed`, because we had
-  none to test in.
+- **Groups work, with two exceptions.** Loft returns `Failed` for groups with topics. `Send` also does so where
+  the user posts under another name (as a channel of theirs, or anonymously), because the message could show the
+  group who they are. A quick run of messages to one group can take up to 10 seconds each.
+- **Mentions can work.** Telegram's server turns "@" and a username into a mention, exactly as if the user had
+  typed it. Names without an "@" stay plain text.
 - **Channels aren't listed,** because a message there goes to every subscriber.
 - **The user's chat with themselves** is always called "Saved Messages", in English, whatever language Telegram
   is in. "Note to self" won't find it.

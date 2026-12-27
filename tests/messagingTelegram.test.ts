@@ -121,6 +121,8 @@ describe('list', () => {
       // A message here goes to every subscriber.
       { id: NEWS, type: 'chatTypeChannel', title: 'News', membersCount: 9000 },
       { id: '-501', type: 'chatTypeSuperGroup', title: 'Letters to News', isMonoforum: true },
+      // What is left of a group that grew into a bigger one.
+      { id: '-402', type: 'chatTypeBasicGroup', title: 'Team', membersCount: 8, migratedTo: { chatId: TEAM } },
       person('201', ''),
     ]);
     expect(await tg.page.list(context().ctx)).toEqual({
@@ -280,17 +282,53 @@ describe('send', () => {
 
   it('refuses keys that are no chat, and chats it must not or cannot write in', async () => {
     const forum = person('201', 'Topics', { isForum: true });
-    const tg = fakeTelegram([...PEOPLE, forum, person('777000', 'Telegram'), { id: TEAM, type: 'chatTypeSuperGroup', title: 'Team' }, { id: NEWS, type: 'chatTypeChannel', title: 'News' }]);
-    for (const key of ['', 'gail', '@gail', '0', '-0', '2 00', '#200', '200_1', '9'.repeat(20), '999', NEWS]) expect(await errorOf(send(tg, key, 'hi')), key).toBe('NotFound');
+    const topics = { id: '-502', type: 'chatTypeSuperGroup', title: 'Topics', isForum: true }, moved = { id: '-402', type: 'chatTypeBasicGroup', title: 'Moved', migratedTo: {} };
+    const tg = fakeTelegram([...PEOPLE, forum, person('777000', 'Telegram'), topics, moved, { id: NEWS, type: 'chatTypeChannel', title: 'News' }]);
+    for (const key of ['', 'gail', '@gail', '0', '-0', '2 00', '#200', '200_1', '9'.repeat(20), '999', NEWS, moved.id]) expect(await errorOf(send(tg, key, 'hi')), key).toBe('NotFound');
     // Known to be no key before Telegram has even started.
     const c = context();
     expect(await errorOf(send(fakeTelegram([], { signedIn: false }), 'gail', 'hi', c))).toBe('NotFound');
     expect(c.slept()).toBe(0);
-    for (const key of [TEAM, '201', '777000']) expect(await errorOf(send(tg, key, 'hi')), key).toBe('Failed');
+    for (const key of [topics.id, '201', '777000']) expect(await errorOf(send(tg, key, 'hi')), key).toBe('Failed');
     // Not in the list, but the list isn't all of them.
     tg.on.fetchChats = () => ({ chats: PEOPLE, isLastPage: true });
     clock += LIST_FRESH_MS + 1;
     expect(await errorOf(send(tg, '999', 'hi'))).toBe('Failed');
+    expect([tg.sent, tg.shown]).toEqual([[], []]);
+  });
+
+  it('sends to groups, asking first how the user posts in the big ones', async () => {
+    const group = { id: '-401', type: 'chatTypeBasicGroup', title: 'Lunch', membersCount: 3 };
+    const team = { id: TEAM, type: 'chatTypeSuperGroup', title: 'Team', accessHash: 'team' };
+    const tg = fakeTelegram([...PEOPLE, group, team]);
+    await send(tg, group.id, 'hi');
+    expect(tg.worker.calls('fetchFullChat')).toEqual([]);
+    for (const sendAsId of [undefined, ME]) {
+      tg.on.fetchFullChat = () => ({ fullInfo: { sendAsId } });
+      await send(tg, TEAM, '@gail hi');
+    }
+    expect(tg.worker.calls('fetchFullChat')).toEqual([team, team]);
+    expect(tg.sent.map((s) => [s.chat, s.text])).toEqual([[group, 'hi'], [team, '@gail hi'], [team, '@gail hi']]);
+  });
+
+  it('waits out the pause Telegram takes when asked too often', async () => {
+    const tg = fakeTelegram([...PEOPLE, { id: TEAM, type: 'chatTypeSuperGroup', title: 'Team' }]);
+    tg.on.fetchFullChat = () => NEVER;
+    await send(tg, TEAM, 'hi', context({ onSleep: (slept) => {
+      if (slept === 10_000) tg.worker.say({ type: 'methodResponse', messageId: tg.worker.posted.at(-1)!.messageId, response: { fullInfo: {} } });
+    } }));
+    expect(tg.sent).toHaveLength(1);
+  });
+
+  it('never shows a group who the user is when they post under another name', async () => {
+    const team = { id: TEAM, type: 'chatTypeSuperGroup', title: 'Team' };
+    const tg = fakeTelegram([...PEOPLE, team, { ...team, id: '-503', adminRights: { anonymous: true } }]);
+    tg.on.fetchFullChat = () => ({ fullInfo: {} });
+    expect(await errorOf(send(tg, '-503', 'hi'))).toBe('Failed');
+    for (const answer of [{ fullInfo: { sendAsId: TEAM } }, { fullInfo: { sendAsId: '-100777' } }, undefined, {}, NEVER, new Error('no')]) {
+      tg.on.fetchFullChat = () => answer;
+      expect(await errorOf(send(tg, TEAM, 'hi'))).toBe('Failed');
+    }
     expect([tg.sent, tg.shown]).toEqual([[], []]);
   });
 
@@ -333,12 +371,12 @@ describe('send', () => {
 
   it('says nothing went, and leaves nothing behind, when the server refused it', async () => {
     const tg = fakeTelegram();
-    for (const error of ['CHAT_WRITE_FORBIDDEN', 'MESSAGE_TOO_LONG', 'USER_IS_BLOCKED']) {
+    for (const error of ['CHAT_WRITE_FORBIDDEN', 'MESSAGE_TOO_LONG', 'USER_IS_BLOCKED', 'SLOWMODE_WAIT_30', 'ALLOW_PAYMENT_REQUIRED_10']) {
       tg.server = (m) => tg.worker.tell({ '@type': 'updateMessageSendFailed', chatId: m.chatId, localId: m.id, error });
       expect(await errorOf(send(tg, GAIL, 'hi'))).toBe('Failed');
       expect(tg.shown).toEqual([]);
     }
-    expect(tg.sent).toHaveLength(3);
+    expect(tg.sent).toHaveLength(5);
   });
 
   it("won't promise anything once the server may have it, and leaves the message for the user to see", async () => {

@@ -50,11 +50,10 @@ const PERSON_TYPES: readonly unknown[] = ['1', '15'];
 const GROUP_TYPES: readonly unknown[] = ['2', '16'];
 const INBOX = '/messages/';
 /**
- * Where writing has been proven on the live service, and what comes before the key in the address:
- * encrypted chats with one person, and unencrypted groups. The other two kinds may behave
- * differently, so they are refused until they are tried.
+ * These have an address of their own. Not seen for groups, which were not tried live. Nothing is
+ * typed until the box says it belongs to the chat, so a wrong address ends in a refusal.
  */
-const PROVEN_TYPES: Readonly<Record<string, string | undefined>> = { 15: 'e2ee/t/', 2: 't/' };
+const ENCRYPTED_TYPES: readonly unknown[] = ['15', '16'];
 const BOX = '[role="main"] [contenteditable="true"][data-lexical-editor="true"]';
 
 /** How far a message got (LSMessageSendStatus). */
@@ -123,7 +122,7 @@ const personTitle = (name: string, nickname: string): string =>
  * The chats loaded so far, latest first. `unnamed` has the keys of those whose people haven't all
  * arrived: they are left out, because a chat must never be offered under half a name.
  */
-async function readChats(m: Messenger): Promise<{ chats: ChatEntry[]; unnamed: string[]; writable: Map<string, string> }> {
+async function readChats(m: Messenger): Promise<{ chats: ChatEntry[]; unnamed: string[]; paths: Map<string, string> }> {
   const [threads, participants, contacts] = await Promise.all(
     ['threads', 'participants', 'contacts'].map((table) => rowsOf(m, table)),
   );
@@ -135,8 +134,8 @@ async function readChats(m: Messenger): Promise<{ chats: ChatEntry[]; unnamed: s
     if (people) people.push(p); else peopleIn.set(key, [p]);
   }
   const unnamed: string[] = [];
-  /** The address of each chat that can be written in. */
-  const writable = new Map<string, string>();
+  /** The address of each chat. */
+  const paths = new Map<string, string>();
   const found: { at: number; chat: ChatEntry }[] = [];
   for (const thread of threads) {
     const type = id(m, thread.threadType);
@@ -168,11 +167,10 @@ async function readChats(m: Messenger): Promise<{ chats: ChatEntry[]; unnamed: s
       chat = { key, title, type: 'group', detail: `${people.length} members` };
     }
     if (chat.title === '') { unnamed.push(key); continue; }
-    const place = PROVEN_TYPES[type];
-    if (place) writable.set(key, `${INBOX}${place}${key}/`);
+    paths.set(key, `${INBOX}${ENCRYPTED_TYPES.includes(type) ? 'e2ee/' : ''}t/${key}/`);
     found.push({ at, chat });
   }
-  return { chats: found.sort((a, b) => b.at - a.at).map((f) => f.chat), unnamed, writable };
+  return { chats: found.sort((a, b) => b.at - a.at).map((f) => f.chat), unnamed, paths };
 }
 
 /**
@@ -396,9 +394,7 @@ export function messengerPage(doc: Document, plainWindow: Window): MessagingPage
         ? new PageError('NotFound', 'Messenger has no chat with that key.')
         : new PageError('Failed', 'Messenger may not have loaded that chat yet.');
     }
-    const path = seen.writable.get(key);
-    if (!path) throw new PageError('Failed', "Loft can't write in this kind of Messenger chat yet.");
-    return { m, path };
+    return { m, path: seen.paths.get(key)! };
   };
 
   /** The box of this chat, if it is the one on the page. */

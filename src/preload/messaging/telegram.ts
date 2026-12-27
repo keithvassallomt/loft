@@ -29,6 +29,9 @@ interface Chat {
   id: string; type: string; title: string; accessHash?: string;
   usernames?: { username?: unknown; isActive?: unknown }[];
   membersCount?: number; isForum?: boolean; isMonoforum?: boolean;
+  /** The group this one was replaced by when it grew. */
+  migratedTo?: unknown;
+  adminRights?: { anonymous?: boolean };
 }
 interface ChatPage {
   chats: Chat[];
@@ -42,7 +45,8 @@ interface Self { id: string; accessHash?: string }
 interface LocalMessage { id: number; chatId: string; content?: { text?: { text?: unknown } } }
 
 const PERSON = 'chatTypePrivate';
-const GROUPS: readonly string[] = ['chatTypeBasicGroup', 'chatTypeSuperGroup'];
+const SUPERGROUP = 'chatTypeSuperGroup';
+const GROUPS: readonly string[] = ['chatTypeBasicGroup', SUPERGROUP];
 /** Telegram's own notices, codes and stand-ins for hidden accounts. Nobody can write to these. */
 const NOBODY: readonly string[] = ['777000', '489000', '1271266957', '2666000'];
 /** As many as the page asks for at a time. */
@@ -55,6 +59,8 @@ const LIST_MS = 10_000;
  */
 export const LIST_FRESH_MS = 20_000;
 const OPEN_MS = 8_000;
+/** For how the user posts in a group. After three questions in a row Telegram took 10 s for the next. */
+const POSTS_AS_MS = 12_000;
 /** Before deciding that Telegram is showing something other than its chats. */
 const STARTING_MS = 10_000;
 const LOCKED_MS = 1_500;
@@ -184,7 +190,7 @@ function describe(chat: Chat, me: string): ChatEntry {
 
 /** Channels are left out: a message there goes to every subscriber. */
 const isConversation = (chat: Chat): boolean =>
-  chat.type === PERSON || (GROUPS.includes(chat.type) && !chat.isMonoforum);
+  chat.type === PERSON || (GROUPS.includes(chat.type) && !chat.isMonoforum && !chat.migratedTo);
 
 interface Found { chats: Map<string, Chat>; last: Record<string, number>; complete: boolean }
 
@@ -313,11 +319,23 @@ export function telegramPage(doc: Document, plainWindow: Window): MessagingPage 
         : new PageError('Failed', "Loft couldn't find that chat in Telegram.");
     }
     if (NOBODY.includes(key)) throw new PageError('Failed', "Telegram doesn't let you write in that chat.");
-    // Groups can have topics, slow mode and people who post under another name. Not tried yet.
-    if (chat.type !== PERSON || chat.isForum) {
-      throw new PageError('Failed', "Loft can't write in this kind of Telegram chat yet.");
-    }
+    // A message there also needs a topic to go in.
+    if (chat.isForum) throw new PageError('Failed', "Loft can't write in Telegram chats with topics yet.");
     return { chat, lastMessageId: last[key] };
+  };
+
+  /**
+   * In bigger groups the user can post as a channel of theirs, or as the group itself. Telegram's
+   * page says so with every message. Leaving it out could show the group who they are.
+   */
+  const checkPostsAsSelf = async (chat: Chat, ctx: JobContext): Promise<void> => {
+    if (chat.type !== SUPERGROUP) return;
+    const answer = await telegram.ask('fetchFullChat', chat, ctx, Date.now() + POSTS_AS_MS) as { fullInfo?: { sendAsId?: unknown } } | undefined;
+    if (!answer?.fullInfo) throw new PageError('Failed', "Telegram didn't say how you post in that group.");
+    const { sendAsId } = answer.fullInfo;
+    if (chat.adminRights?.anonymous || (sendAsId && sendAsId !== telegram.me?.id)) {
+      throw new PageError('Failed', "You post under another name in that group, and Loft can't do that.");
+    }
   };
 
   /** The box of this chat, if it is the one on the page. */
@@ -400,6 +418,7 @@ export function telegramPage(doc: Document, plainWindow: Window): MessagingPage 
 
     async send(key, text, ctx) {
       const { chat, lastMessageId } = await chatFor(key, ctx);
+      await checkPostsAsSelf(chat, ctx);
       const isConnected = (): boolean | null => (win.navigator.onLine === false ? false : telegram.connected);
       await waitUntilConnected('Telegram', isConnected, ctx);
       // Here as well as below, so that a message with no chance of going never shows in the chat.
