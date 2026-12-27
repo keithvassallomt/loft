@@ -82,6 +82,20 @@
   </screenshots>
 
   <releases>
+    <release version="1.2.0" date="2026-12-27">
+      <description>
+        <p>
+          Other apps on your computer, such as a voice assistant, can now send messages through Loft if you let them.
+        </p>
+        <ul>
+          <li>Connected Apps lets another app find a chat by name and send a message as you, or write it in the chat for you to check and send yourself. It works with all six services. It is off until you turn it on in Loft's settings, each app has to be paired once with a code that Loft shows you, and you can remove an app at any time. Some services, including WhatsApp, restrict automated messaging.</li>
+          <li>A connected app can start Loft in the tray when it isn't running, without a window opening.</li>
+          <li>Element's "browser not supported" warning no longer comes back each time Element is updated. The warning didn't mean anything was broken, so Loft now accepts it for you.</li>
+          <li>Signing in to Slack no longer jumps out to your browser. The whole sign-in now stays in Loft, including the confirmation code and choosing your workspace.</li>
+          <li>Loft no longer asks about its GNOME extension when it starts in the tray, and no longer shows an error message if you quit it right after starting it.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.1.0" date="2026-12-09">
       <description>
         <p>

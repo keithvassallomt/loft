@@ -6,7 +6,7 @@ decision are in the [reply to Ari](ari-messaging-reply.md).
 
 All six services can find, compose and send. Keith has tried each one over D-Bus from a paired terminal.
 
-**Not released yet.** The first version to have it will be the one after 1.1.0.
+**Released in Loft 1.2.0.**
 
 ## 1. The interface
 

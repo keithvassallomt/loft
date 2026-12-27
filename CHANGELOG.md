@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-27
+
 ### Added
 
 - **Other apps on your computer can now send messages through Loft, if you let them.** With the new **Connected Apps**, an assistant such as Ari can find a chat by name and send a message as you, or only write it in the chat, so that you can check it and send it yourself. It works with all six services, and Loft doesn't have to be on screen. It is off until you turn on **Let other apps send messages** in Loft's settings. After that, each app has to be paired once with a code that Loft shows you, and you can remove an app at any time. Loft would rather send nothing than risk the wrong chat, it leaves anything you have half-typed alone, and it tells the app a message was sent only once the service has accepted it. Some services, including WhatsApp, restrict automated messaging, so use it for messages you would have sent yourself.
