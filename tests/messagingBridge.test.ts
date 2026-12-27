@@ -10,7 +10,7 @@ function setup(page: Partial<MessagingPage>, focused = false) {
   const clock = { now: 100_000 };
   let holds = 0;
   startMessagingBridge(
-    { list: async () => ({ chats: [], complete: true }), compose: async () => {}, send: async () => {}, ...page },
+    { sendTouchesPage: true, list: async () => ({ chats: [], complete: true }), compose: async () => {}, send: async () => {}, ...page },
     {
       ipc: { on: (_c, fn) => { deliver = (r) => fn({}, r); }, send: (_c, r) => { sent.push(r); } },
       win: { addEventListener: ((t: string, fn: (e: Event) => void) => { input.set(t, fn); }) as Window['addEventListener'] },
@@ -97,6 +97,16 @@ describe('startMessagingBridge', () => {
     b.deliver(send(1)); await b.settled();
     expect(b.sent.at(-1)).toMatchObject({ code: 'Busy' });
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('sends under the user\'s hands when sending never touches the page, but still will not write', async () => {
+    const send_ = async (_k: string, _t: string, ctx: JobContext): Promise<void> => { b.clock.now += 1; b.press(); ctx.check(); };
+    const b = setup({ sendTouchesPage: false, send: send_ }, true);
+    b.press();
+    b.deliver(send(1)); await b.settled();
+    expect(b.sent.at(-1)).toMatchObject({ id: 1, kind: 'done' });
+    b.deliver(write(2));
+    await vi.waitFor(() => expect(b.sent.at(-1)).toMatchObject({ id: 2, code: 'Busy' }));
   });
 
   it("won't promise that nothing went when a send breaks off unexpectedly", async () => {

@@ -1,6 +1,10 @@
 import type { ChatEntry, ChatList } from '../../shared/messagingWire';
 import { normalizeJid, reactProp } from '../conversation/whatsappJid';
 import { deepestLeaf, dispatchRealClick } from '../conversation/open';
+import {
+  caretToEnd, paste, settles, takeBack, DRAFT_SETTLE_MS, EDIT_MS, POLL_MS, type Editor, type Win,
+} from './box';
+import { lastCheck, waitUntilConnected } from './connection';
 import { PageError, type JobContext, type MessagingPage } from './page';
 
 /**
@@ -29,19 +33,8 @@ const SEND_ICON = /^(wds-)?ic-send(-filled)?$/;
 /** WhatsApp's scale: 0 is the clock, 1 the server, 2 and up the other side, negative a failure. */
 const ACK_SERVER = 1;
 
-const POLL_MS = 50;
 /** For the box to appear after a click. It took 0.3 to 0.6 seconds in the trial. */
 const OPEN_MS = 8_000;
-/** For WhatsApp to put back a draft it saved, once the box is there. */
-const DRAFT_SETTLE_MS = 200;
-/** For the editor to take in a paste, or a clear. Both took under 50 ms in the trial. */
-const EDIT_MS = 1_500;
-/** The editor reads the selection from the browser a moment after it changes. */
-const SELECTION_MS = 40;
-/** For WhatsApp to connect, after a load or a wake. Past this, better to say so than to wait. */
-const CONNECT_MS = 12_000;
-/** With less than this left, a press could not be confirmed in time, so there is none. */
-const CONFIRM_MS = 3_000;
 /** Between tries at closing a chat. The first Escape has been seen to do nothing. */
 const CLOSE_MS = 400;
 
@@ -208,64 +201,15 @@ export function readBox(box: Element): string | null {
   return map.has('root') ? text('root') : null;
 }
 
-type Win = Window & typeof globalThis;
-
-/** Put the caret after whatever the box holds. */
-function caretToEnd(box: HTMLElement, win: Win): void {
-  box.focus();
-  const range = win.document.createRange();
-  range.selectNodeContents(box);
-  range.collapse(false);
-  const selection = win.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
-}
-
-/** Paste, because it carries line breaks and opens none of the pickers that typing would. */
-function paste(box: HTMLElement, text: string, win: Win): void {
-  caretToEnd(box, win);
-  const data = new win.DataTransfer();
-  data.setData('text/plain', text);
-  box.dispatchEvent(new win.ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-}
-
-/** Resolves true once the box reads as `text`, or false when it never does. */
-async function settles(box: HTMLElement, text: string, sleep: JobContext['sleep']): Promise<boolean> {
-  for (let waited = 0; waited < EDIT_MS; waited += POLL_MS) {
-    if (readBox(box) === text) return true;
-    await sleep(POLL_MS);
-  }
-  return readBox(box) === text;
-}
-
-/** Empty the box. `execCommand('delete')` returns true here and the editor undoes it. */
-async function clear(box: HTMLElement, win: Win, sleep: JobContext['sleep']): Promise<boolean> {
-  box.focus();
-  win.document.execCommand('selectAll');
-  win.document.dispatchEvent(new win.Event('selectionchange'));
-  await sleep(SELECTION_MS);
-  box.dispatchEvent(new win.InputEvent('beforeinput', {
-    inputType: 'deleteContentBackward', bubbles: true, cancelable: true, composed: true,
-  }));
-  return settles(box, '', sleep);
-}
-
-/**
- * Take back the text we put in, and leave anything the user added since.
- *
- * Never gives up early on account of the time limit: every error but `Unconfirmed` promises
- * that nothing of ours is left in the box.
- */
-async function takeBack(box: HTMLElement, text: string, win: Win, sleep: JobContext['sleep']): Promise<void> {
-  const now = readBox(box);
-  if (now === null || now === '') return;
-  const theirs = now.includes(text) ? now.replace(text, () => '') : '';
-  if (!(await clear(box, win, sleep))) {
-    console.error('Loft messaging: could not empty the message box');
-    return;
-  }
-  if (theirs) paste(box, theirs, win);
-}
+const editor: Editor = {
+  read: readBox,
+  /** `execCommand('delete')` returns true here, and then WhatsApp's editor undoes it. */
+  erase: (box, win) => {
+    box.dispatchEvent(new win.InputEvent('beforeinput', {
+      inputType: 'deleteContentBackward', bubbles: true, cancelable: true, composed: true,
+    }));
+  },
+};
 
 // --- Opening a chat -----------------------------------------------------------------------
 
@@ -384,11 +328,7 @@ function hasUnsent(chat: WaChat): boolean {
 
 const hasReplyOrPhoto = (chat: WaChat): boolean => !!chat.composeQuotedMsg || !!chat.attachMediaContents;
 
-/**
- * Is WhatsApp connected? Null when the page won't say, which must not stop a message: the proof
- * that it went comes from the message itself. This only spares the user a message that would
- * hang in the chat and go out hours later.
- */
+/** See IsConnected. */
 function isConnected(win: Win): boolean | null {
   if (win.navigator.onLine === false) return false;
   try {
@@ -397,16 +337,6 @@ function isConnected(win: Win): boolean | null {
     return typeof socket?.__x_state === 'string' ? socket.__x_state === 'CONNECTED' : null;
   } catch {
     return null;
-  }
-}
-
-const NOT_CONNECTED = "WhatsApp isn't connected right now.";
-
-async function waitUntilConnected(win: Win, ctx: JobContext): Promise<void> {
-  for (let waited = 0; isConnected(win) === false; waited += POLL_MS) {
-    if (waited >= CONNECT_MS) throw new PageError('Failed', NOT_CONNECTED);
-    ctx.check();
-    await ctx.sleep(POLL_MS);
   }
 }
 
@@ -522,7 +452,7 @@ export function whatsappPage(doc: Document, win: Window): MessagingPage {
     if (before !== '' || hasUnsent(chat)) throw inTheWay();
     try {
       paste(box, text, w);
-      if (!(await settles(box, text, ctx.sleep))) {
+      if (!(await settles(box, text, editor, ctx.sleep))) {
         ctx.check();
         throw new PageError('Failed', 'WhatsApp changed the text.');
       }
@@ -530,7 +460,7 @@ export function whatsappPage(doc: Document, win: Window): MessagingPage {
       stillOurs(box, key, text);
       await then(box);
     } catch (err) {
-      if (!(err instanceof PageError && err.code === 'Unconfirmed')) await takeBack(box, text, w, ctx.sleep);
+      if (!(err instanceof PageError && err.code === 'Unconfirmed')) await takeBack(box, text, editor, w, ctx.sleep);
       throw err;
     }
   };
@@ -552,6 +482,8 @@ export function whatsappPage(doc: Document, win: Window): MessagingPage {
   };
 
   return {
+    sendTouchesPage: true,
+
     async list(ctx) {
       await waitUntilReady(doc, ctx);
       return readChats(doc);
@@ -573,18 +505,16 @@ export function whatsappPage(doc: Document, win: Window): MessagingPage {
       const chat = await chatFor(key, ctx);
       // Before opening it. A chat that is open already is judged by its box, below.
       if (chatKey(openChat(doc)) !== key && hasUnsent(chat)) throw inTheWay();
-      await waitUntilConnected(w, ctx);
+      await waitUntilConnected('WhatsApp', () => isConnected(w), ctx);
       ctx.afterwards(wayBack());
 
       await write(chat, key, text, ctx, async (box) => {
         for (let waited = 0; !sendButton(box) && waited < EDIT_MS; waited += POLL_MS) await ctx.sleep(POLL_MS);
 
         // From here to the click nothing waits, so nothing can change in between.
-        ctx.check();
+        lastCheck('WhatsApp', () => isConnected(w), ctx);
         stillOurs(box, key, text);
         if (hasReplyOrPhoto(chat)) throw inTheWay();
-        if (isConnected(w) === false) throw new PageError('Failed', NOT_CONNECTED);
-        if (ctx.timeLeft() < CONFIRM_MS) throw new PageError('Timeout', 'Too little time left to send it safely.');
         const button = sendButton(box);
         if (!button) throw new PageError('Failed', "Loft couldn't find WhatsApp's send button.");
         if (chatKey(chatAround(button)) !== key) throw new PageError('Failed', 'The send button is for another chat.');

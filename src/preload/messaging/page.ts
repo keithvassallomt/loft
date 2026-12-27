@@ -33,6 +33,11 @@ export interface JobContext {
  * All of them wait for a page that is still starting, and all of them throw PageError.
  */
 export interface MessagingPage {
+  /**
+   * Does `send` open chats and type, as a user would? Then it has to keep out of the user's way,
+   * and is refused with `Busy` while they are using the page.
+   */
+  readonly sendTouchesPage: boolean;
   list(ctx: JobContext): Promise<ChatList>;
   /** Leave `text`, and nothing else, in the message box of the chat with this key. */
   compose(key: string, text: string, ctx: JobContext): Promise<void>;

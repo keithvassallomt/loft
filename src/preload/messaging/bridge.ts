@@ -53,8 +53,9 @@ export function startMessagingBridge(page: MessagingPage, deps: BridgeDeps): voi
     try {
       // Reading the list changes nothing on the page, so it needn't wait for the user.
       if (job.op === 'list') return { id, kind: 'done', list: await page.list(context(false)) };
-      if (deps.doc.hasFocus() && arrived - lastInput < RECENT_INPUT_MS) throw busy();
-      const ctx = context(true);
+      const touches = job.op === 'compose' || page.sendTouchesPage;
+      if (touches && deps.doc.hasFocus() && arrived - lastInput < RECENT_INPUT_MS) throw busy();
+      const ctx = context(touches);
       // A page that hung may only be getting to this now, with the caller long since told that
       // nothing went.
       ctx.check();

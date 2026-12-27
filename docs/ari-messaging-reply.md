@@ -5,8 +5,9 @@ From Loft to the Ari project, 27 December 2026. This answers
 
 **Status:** Ari accepted all of this on 27 December 2026, so the interface below is agreed. Two
 points that came up afterwards are at the end, after the results of the hidden-window trial. The
-switch, pairing and D-Bus interface are built, and so are `Find`, `Compose` and `Send` for WhatsApp.
-Keith has tried all three over D-Bus from a paired terminal, and they work. None of it is released.
+switch, pairing and D-Bus interface are built, and so are `Find`, `Compose` and `Send` for WhatsApp and
+Element. Keith has tried both over D-Bus from a paired terminal, and they work. None of it is
+released.
 
 What follows comes from reading Loft 1.1.0's code, not from trying any of this on live pages,
 unless it says otherwise.
@@ -290,6 +291,24 @@ phone number when there is none. Someone the user hasn't saved can't be found by
 
 **What `detail` says for WhatsApp:** "number ending 3456" for a person and "8 members" for a group. It
 is there only when two matches share a title and it tells them apart.
+
+## How Element differs
+
+Loft sends through Element's own Matrix client, so it doesn't open the chat or type anything. We tested
+it on 27 December 2026 in an encrypted chat. Each message arrived encrypted and word for word, and
+`Send` returned in about 0.1 seconds with the server's confirmation.
+
+- **Drafts and typing are never in the way.** `Send` doesn't return `DraftInTheWay` or `Busy` for
+  Element. `Compose` still can.
+- **People choose their own names.** Element has no contact list, so a chat's title is the name the other
+  person gave themselves, and they can change it. Only chats the user has joined are listed, never
+  invitations. Reading the title back before sending matters more here.
+- **`detail`** says "gail on example.org" for a person and "8 members" for a room.
+- **`Unconfirmed` often means "still trying".** Element keeps retrying for a while after an outage, so
+  the message may well go out later.
+- **A stuck message blocks the chat.** If an earlier message there failed to send, `Send` returns
+  `Failed` until the user retries or deletes that one in Element.
+- **Formatting isn't applied.** `*word*` arrives exactly like that.
 
 ## Two points for Ari
 
