@@ -41,10 +41,10 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
 
 - [x] Get an Apple developer account
 - [x] Write the plan
-- [ ] Try the riskiest parts on a real Mac
-  - [ ] Tell whether a Focus is on
-  - [ ] Keep a call notification up until the ringing ends
-  - [ ] Share a screen with sound
+- [x] Try the riskiest parts on a real Mac
+  - [x] Tell whether a Focus is on
+  - [x] Keep a call notification up until the ringing ends
+  - [x] Share a screen with sound
 - [ ] Stage 1: Loft opens on macOS
   - [ ] Keep settings and logins in the usual Mac folder
   - [ ] Mac window buttons, on the left
@@ -55,6 +55,7 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [ ] Signed test builds
 - [ ] Stage 2: Notifications, Focus and start at login
 - [ ] Stage 3: Calls and screen sharing
+  - [ ] Move to Electron 46
 - [ ] Stage 4: Connected Apps
 - [ ] Stage 5: DMG on GitHub
   - [x] Create the signing certificate
