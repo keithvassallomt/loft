@@ -81,7 +81,7 @@ function context(over: { check?: () => void; budget?: number; onSleep?: (slept: 
   // A real turn of the event loop, because the client answers through promises.
   const sleep = async (ms: number): Promise<void> => { slept += ms; over.onSleep?.(slept); await Promise.resolve(); await Promise.resolve(); };
   const ctx: JobContext = {
-    sleep, check: over.check ?? (() => {}), timeLeft: () => (over.budget ?? 27_500) - slept, afterwards: (t) => { tidies.push(t); },
+    sleep, check: over.check ?? (() => {}), timeLeft: () => (over.budget ?? 27_500) - slept, clearToSend: async () => {}, afterwards: (t) => { tidies.push(t); },
   };
   return { ctx, slept: () => slept, finish: async () => { for (const t of tidies) await t({ sleep, check: () => {} }); } };
 }
@@ -142,6 +142,10 @@ describe('list', () => {
     let checks = 0;
     const check = (): void => { if (++checks > 3) throw new PageError('Timeout', 'time'); };
     expect(await errorOf(page().list(context({ check }).ctx))).toBe('Timeout');
+    // The server ended the session, and Element keeps its data and its client for the next one.
+    localStorage.setItem('mx_soft_logout', 'true');
+    expect(await errorOf(page().list(context().ctx))).toBe('NotSignedIn');
+    localStorage.clear();
     Object.assign(window, { mxMatrixClientPeg: { get: () => null } });
     expect(await errorOf(page().list(context().ctx))).toBe('NotSignedIn');
   });
@@ -157,6 +161,17 @@ describe('send', () => {
     expect(el.sent).toEqual([{ room: GAIL, thread: null, content: { msgtype: 'm.text', body: 'Running *late*\n\nsorry 🎉 @bob', 'm.mentions': {} } }]);
     expect(window.location.hash).toBe('#/room/!other:x');
     expect(page().sendTouchesPage).toBe(false);
+  });
+
+  it('sends only once Loft has cleared it to', async () => {
+    const { el } = fakeElement([{ id: GAIL, name: 'Gail' }]);
+    const c = context();
+    c.ctx.clearToSend = async () => { expect(el.sent).toHaveLength(0); throw new PageError('Timeout', 'no'); };
+    expect(await errorOf(send(GAIL, 'hi', c))).toBe('Timeout');
+    expect(el.sent).toHaveLength(0);
+    c.ctx.clearToSend = async () => { expect(el.sent).toHaveLength(0); };
+    await send(GAIL, 'hi', c);
+    expect(el.sent).toHaveLength(1);
   });
 
   it('gives every message an id of its own', async () => {

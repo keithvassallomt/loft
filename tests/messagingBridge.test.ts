@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { RECENT_INPUT_MS, TIDY_MS, startMessagingBridge } from '../src/preload/messaging/bridge';
 import { PageError, type JobContext, type MessagingPage } from '../src/preload/messaging/page';
-import type { PageReply, PageRequest } from '../src/shared/messagingWire';
+import { CLEAR_CHANNEL, type PageReply, type PageRequest } from '../src/shared/messagingWire';
 
 function setup(page: Partial<MessagingPage>, focused = false) {
   const sent: PageReply[] = [];
+  const clear = vi.fn(async (_channel: string, _id: number, _from: number): Promise<unknown> => true);
   let deliver: (r: PageRequest) => void = () => {};
   const input = new Map<string, (e: Event) => void>();
   const clock = { now: 100_000 };
@@ -12,7 +13,7 @@ function setup(page: Partial<MessagingPage>, focused = false) {
   startMessagingBridge(
     { sendTouchesPage: true, list: async () => ({ chats: [], complete: true }), compose: async () => {}, send: async () => {}, ...page },
     {
-      ipc: { on: (_c, fn) => { deliver = (r) => fn({}, r); }, send: (_c, r) => { sent.push(r); } },
+      ipc: { on: (_c, fn) => { deliver = (r) => fn({}, r); }, send: (_c, r) => { sent.push(r); }, invoke: clear },
       win: { addEventListener: ((t: string, fn: (e: Event) => void) => { input.set(t, fn); }) as Window['addEventListener'] },
       doc: { hasFocus: () => focused },
       frames: { hold: () => { holds += 1; return () => { holds -= 1; }; } },
@@ -21,8 +22,8 @@ function setup(page: Partial<MessagingPage>, focused = false) {
     },
   );
   const press = (isTrusted = true): void => input.get('keydown')!({ isTrusted } as Event);
-  const settled = (): Promise<void> => vi.waitFor(() => { expect(sent.some((r) => r.kind !== 'started')).toBe(true); });
-  return { sent, clock, press, settled, deliver: (r: PageRequest) => deliver(r), holds: () => holds };
+  const settled = (): Promise<void> => vi.waitFor(() => { expect(sent).not.toHaveLength(0); });
+  return { sent, clear, clock, press, settled, deliver: (r: PageRequest) => deliver(r), holds: () => holds };
 }
 // The clock in setup() starts at 100,000 and only moves when a test moves it.
 const list = (id: number): PageRequest => ({ id, job: { op: 'list' }, deadline: 101_000 });
@@ -30,7 +31,7 @@ const write = (id: number, deadline = 200_000): PageRequest => ({ id, job: { op:
 const send = (id: number, deadline = 200_000): PageRequest => ({ id, job: { op: 'send', key: 'k', text: 't' }, deadline });
 
 describe('startMessagingBridge', () => {
-  it('acknowledges, runs with frames held, and answers once however often it is asked', async () => {
+  it('runs with frames held, and answers once however often it is asked', async () => {
     let held = -1;
     const run = vi.fn(async () => { held = b.holds(); return { chats: [], complete: true }; });
     const b = setup({ list: run });
@@ -40,8 +41,7 @@ describe('startMessagingBridge', () => {
     expect(run).toHaveBeenCalledOnce();
     expect(held).toBe(1);
     expect(b.holds()).toBe(0);
-    expect(b.sent.filter((r) => r.kind === 'done')).toEqual([{ id: 1, kind: 'done', list: { chats: [], complete: true } }]);
-    expect(b.sent.filter((r) => r.kind === 'started')).toHaveLength(3);
+    expect(b.sent).toEqual([{ id: 1, from: expect.any(Number), kind: 'done', list: { chats: [], complete: true } }]);
   });
 
   it('refuses to write while the user is using the page, but still reads the list', async () => {
@@ -109,12 +109,27 @@ describe('startMessagingBridge', () => {
     await vi.waitFor(() => expect(b.sent.at(-1)).toMatchObject({ id: 2, code: 'Busy' }));
   });
 
-  it("won't promise that nothing went when a send breaks off unexpectedly", async () => {
+  it("won't promise that nothing went when a send breaks off after it was cleared", async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const b = setup({ send: async () => { throw new TypeError('x'); } });
+    let b = setup({ send: async (_k, _t, ctx) => { await ctx.clearToSend(); throw new TypeError('x'); } });
     b.deliver(send(1)); await b.settled();
     expect(b.sent.at(-1)).toMatchObject({ kind: 'failed', code: 'Unconfirmed' });
+    b = setup({ send: async () => { throw new TypeError('x'); } });
+    b.deliver(send(1)); await b.settled();
+    expect(b.sent.at(-1)).toMatchObject({ kind: 'failed', code: 'Failed' });
     log.mockRestore();
+  });
+
+  it('asks Loft before sending, and takes anything but a yes for a no', async () => {
+    const after = vi.fn();
+    for (const answer of [true, false, undefined]) {
+      const b = setup({ send: async (_k, _t, ctx) => { await ctx.clearToSend(); after(); } });
+      b.clear.mockResolvedValue(answer);
+      b.deliver(send(7)); await b.settled();
+      expect(b.clear).toHaveBeenCalledExactlyOnceWith(CLEAR_CHANNEL, 7, b.sent[0].from);
+      expect(b.sent.at(-1)).toMatchObject(answer ? { kind: 'done' } : { kind: 'failed', code: 'Timeout' });
+    }
+    expect(after).toHaveBeenCalledOnce();
   });
 
   it('answers first, then puts the page back, and only then takes the next job', async () => {
@@ -142,7 +157,7 @@ describe('startMessagingBridge', () => {
       });
       b.deliver(send(1));
       await vi.waitFor(() => expect(end).not.toBe('pending'));
-      expect(b.sent.filter((r) => r.kind !== 'started')).toEqual([{ id: 1, kind: 'done' }]);
+      expect(b.sent).toEqual([{ id: 1, from: expect.any(Number), kind: 'done' }]);
       return end;
     };
     expect(await tidied(() => {})).toBe('finished');
@@ -156,7 +171,7 @@ describe('startMessagingBridge', () => {
     expect(b.sent.at(-1)).toMatchObject({ code: 'Timeout' });
     b = setup({ compose: async () => { throw new PageError('NotFound', 'gone'); } });
     b.deliver(write(1)); await b.settled();
-    expect(b.sent.at(-1)).toEqual({ id: 1, kind: 'failed', code: 'NotFound', message: 'gone' });
+    expect(b.sent.at(-1)).toEqual({ id: 1, from: expect.any(Number), kind: 'failed', code: 'NotFound', message: 'gone' });
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     b = setup({ compose: async () => { throw new TypeError('secret path'); } });
     b.deliver(write(1)); await b.settled();

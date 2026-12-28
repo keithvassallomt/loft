@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatAggregate } from '../src/main/gnome/backgroundStatus';
+import { formatAggregate } from '../src/main/platform/linux/gnome/backgroundStatus';
 
 const s = (arr: Array<[string, number]>) => arr.map(([displayName, badge]) => ({ displayName, badge }));
 

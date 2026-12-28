@@ -1,5 +1,5 @@
-import { TrayModel } from './model';
-import type { Tray, TrayDeps } from './index';
+import { seedTrayModel, trayHandle } from '../../../tray/model';
+import type { Tray, TrayDeps } from '../../../tray/types';
 import type { ShellHelperClient } from '../gnome/shellHelper';
 
 export interface PanelSnapshot {
@@ -28,10 +28,7 @@ export function diffPanelServices(
 }
 
 export async function startGnomePanelTray(deps: TrayDeps, helper: ShellHelperClient): Promise<Tray> {
-  const model = new TrayModel();
-  model.setGlobalDnd(deps.globalDnd);
-  for (const s of deps.configuredServices)
-    model.addService({ id: s.id, displayName: s.displayName, segment: s.segment, badge: 0, dnd: s.dnd, visible: s.visible, running: s.running });
+  const model = seedTrayModel(deps);
 
   // Snapshot of only-running services (they carry the Show/Hide/DND/Quit controls).
   let prev = new Map<string, PanelSnapshot>();
@@ -116,14 +113,5 @@ export async function startGnomePanelTray(deps: TrayDeps, helper: ShellHelperCli
     pushAll();
   });
 
-  return {
-    addService: (seed) => model.addService({ id: seed.id, displayName: seed.displayName, segment: seed.segment, badge: 0, dnd: seed.dnd, visible: false, running: false }),
-    setBadge: (id, n) => model.setBadge(id, n),
-    setRunning: (id, running) => model.setRunning(id, running),
-    setVisible: (id, visible) => model.setVisible(id, visible),
-    setDnd: (id, enabled) => model.setDnd(id, enabled),
-    setGlobalDnd: (enabled) => model.setGlobalDnd(enabled),
-    setDisplayName: (id, name) => model.setDisplayName(id, name),
-    removeService: (id) => model.removeService(id),
-  };
+  return trayHandle(model);
 }

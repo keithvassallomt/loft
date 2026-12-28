@@ -6,7 +6,8 @@ decision are in the [reply to Ari](ari-messaging-reply.md).
 
 All six services can find, compose and send. Keith has tried each one over D-Bus from a paired terminal.
 
-**Released in Loft 1.2.0.**
+**Released in Loft 1.2.0,** for Linux. On [Windows](#on-windows) the calls are the same and the way in is different.
+That version isn't out yet.
 
 ## 1. The interface
 
@@ -70,6 +71,55 @@ in English and meant for a log.
 - Loft 1.1.0 and earlier don't have the interface, and answer that it is unknown. After an update, the old version
   keeps running until the user quits Loft and starts it again.
 
+### On Windows
+
+Windows has no D-Bus, so Loft opens a named pipe there. Everything else in this document applies, unless it is about
+D-Bus.
+
+**The pipe** is `\\.\pipe\chat.loft.Loft-NAME`, where `NAME` is the user's Windows name (`GetUserName`, or
+`%USERNAME%`). Only programs of that user can send anything through it.
+
+**A request** is one line of JSON in UTF-8, ending in a line feed and no longer than 64 KB. `id` is a string or a
+number of the caller's choice. **The answer** is one line with the same `id`, and either a `result` or an `error`:
+
+```json
+{"id": 1, "method": "Find", "params": {"token": "...", "account": "whatsapp", "query": "gail"}}
+{"id": 1, "result": {"matches": [{"key": "...", "title": "Gail", "type": "person", "detail": "number ending 3456"}], "complete": true}}
+{"id": 1, "error": {"name": "chat.loft.Error.NotPaired", "message": "This app is not paired with Loft."}}
+```
+
+| `method` | `params` | `result` |
+|---|---|---|
+| `Status` | none | `version`, `enabled`: the two properties |
+| `Pair` | `code`, `app` | `token` |
+| `ListAccounts` | `token` | `accounts`, each with `id`, `kind`, `name` and `can` |
+| `Find` | `token`, `account`, `query` | `matches`, each with `key`, `title`, `type` and sometimes `detail`, and `complete` |
+| `Compose` | `token`, `account`, `key`, `text` | an empty object |
+| `Send` | `token`, `account`, `key`, `text` | an empty object |
+
+Every parameter is a string. The errors are the ones above, and two that D-Bus answers by itself on Linux. Both promise
+that nothing was touched:
+
+| Error | Meaning |
+|---|---|
+| `InvalidArgs` | The request isn't what is described here. `id` is `null` if Loft couldn't read it. |
+| `UnknownMethod` | Loft has no such method. |
+
+What a caller has to know:
+
+- **Check whose pipe it is before sending a token or a message.** While Loft isn't running, another user of the same
+  computer could open a pipe with this name. The pipe's owner has to be the user: `GetSecurityInfo` with
+  `OWNER_SECURITY_INFORMATION`, or `PipeOptions.CurrentUserOnly` in .NET.
+- **Connecting doesn't start Loft.** If there is no pipe, start `loft.exe --minimized` and keep trying to connect. Loft
+  opens the pipe once it is ready to answer. The name `loft.exe` works from anywhere once Loft is installed.
+- **Answers can come in another order** than the requests, so go by `id`.
+- **Closing the pipe doesn't stop a call.** A `Send` whose answer never came counts as `Unconfirmed`, as on Linux.
+- **Nothing says when `Enabled` changes.** Ask `Status` again.
+- **`Compose` brings Loft to the front** by itself. If Windows ever refuses, Loft's button flashes in the taskbar.
+
+On 28 December 2026 Keith tried finding, composing and sending there in WhatsApp, Messenger and Telegram. Slack, Element
+and NextCloud Talk haven't been tried on Windows, but Loft runs the same code for them on both systems.
+
 ## 2. What each kind can do
 
 `can` holds `find`, `compose` and `send` for all six. Nothing is missing from it, but some chats are refused or
@@ -100,7 +150,8 @@ To run it in a web view of its own, Ari would have to provide:
 - **The page's own JavaScript world, before the page's scripts run.** Loft reads the page's own objects, listens to
   the worker Telegram starts first thing, and stands in for animation frames, which a hidden page never gets.
 - **Timers that run at full speed while hidden.** Loft turns off Chromium's background throttling.
-- **What `bridge.ts` is given:** a way to pass requests and answers, a clock and a sleep function.
+- **What `bridge.ts` is given:** a way to pass requests and answers, a yes or no to each send (one yes per message, however
+  often the page reloads), a clock and a sleep function.
 - **A Chromium-based view.** Nothing else has been tried.
 
 Electron does the rest: loading a sleeping service without showing it, and showing the window after `Compose`.
@@ -111,6 +162,8 @@ Electron does the rest: loading a sleeping service without showing it, and showi
 
 - **No windows, and focus stays put.** `Find` and `Send` show nothing, and both work in a Loft window that has never
   been on screen. We checked that for every kind, on Hyprland only.
+- **With no network, a service that is only starting gives `Timeout`,** because Loft can't tell whether the user is signed
+  in to it.
 - **Archived chats are never listed,** and don't make `complete` false.
 - **Woken services stay on.** If a call loads a sleeping service, its notifications and unread counts start too.
 - **Pairing doesn't stop everything.** A program running as the user outside any sandbox can already read Loft's
@@ -224,6 +277,8 @@ How long calls took on Keith's accounts, with the window hidden:
 
 ## 5. Starting Loft over D-Bus
 
+Linux only. [On Windows](#on-windows) the caller starts Loft.
+
 It works with the Flatpak, deb and rpm. The first call starts Loft in the tray, with no window, and is answered once
 Loft is ready. The AppImage can't be started this way, because it isn't installed anywhere fixed.
 
@@ -260,4 +315,34 @@ Set `LOFT_TOKEN` to the token it prints. Then:
 ```sh
 busctl --user call chat.loft.Loft /chat/loft/Loft chat.loft.Messaging ListAccounts s "$LOFT_TOKEN"
 busctl --user --timeout=45 call chat.loft.Loft /chat/loft/Loft chat.loft.Messaging Find sss "$LOFT_TOKEN" whatsapp gail
+```
+
+On Windows, paste this into PowerShell. It leaves out the check of whose pipe it is, which an app needs:
+
+```powershell
+function Loft($method, $params = @{}) {
+  $pipe = New-Object IO.Pipes.NamedPipeClientStream '.', "chat.loft.Loft-$env:USERNAME", 'InOut'
+  $pipe.Connect(2000)
+  $ask = New-Object IO.StreamWriter $pipe
+  $ask.WriteLine((@{ id = 1; method = $method; params = $params } | ConvertTo-Json -Compress))
+  $ask.Flush()
+  $answer = (New-Object IO.StreamReader $pipe).ReadLine() | ConvertFrom-Json
+  $pipe.Dispose()
+  if ($answer.error) { Write-Host "$($answer.error.name): $($answer.error.message)" } else { $answer.result }
+}
+```
+
+Then, with the code Loft shows in place of `123456`:
+
+```powershell
+$token = (Loft Pair @{ code = '123456'; app = 'PowerShell' }).token
+(Loft ListAccounts @{ token = $token }).accounts
+$found = Loft Find @{ token = $token; account = 'whatsapp'; query = 'gail' }
+$found.matches
+```
+
+Check that the first match is the right chat before using it:
+
+```powershell
+Loft Compose @{ token = $token; account = 'whatsapp'; key = $found.matches[0].key; text = 'Hello' }
 ```

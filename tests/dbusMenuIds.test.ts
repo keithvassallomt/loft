@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { DbusMenu, type MenuModel } from '../src/main/tray/dbusMenu';
+import { DbusMenu } from '../src/main/platform/linux/tray/dbusMenu';
+import type { MenuModel } from '../src/main/tray/types';
 import * as dbus from 'dbus-next';
 
 // Recursively collect every node id from a GetLayout result.

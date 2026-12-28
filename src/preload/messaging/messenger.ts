@@ -552,6 +552,7 @@ export function messengerPage(doc: Document, plainWindow: Window): MessagingPage
 
       await write(chat, key, words, ctx, async (box) => {
         for (let waited = 0; !sendButton(box) && waited < EDIT_MS; waited += POLL_MS) await ctx.sleep(POLL_MS);
+        await ctx.clearToSend();
         const before = new Set((await messagesIn(m, key)).map(messageId));
         const connected = await linked();
 

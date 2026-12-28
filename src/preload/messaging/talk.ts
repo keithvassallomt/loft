@@ -26,6 +26,8 @@ const LOOK_UP_MS = 2_000;
 /** Times to not find a message before giving up. The server may still be busy saving it. */
 const LOOKS = 3;
 const OPEN_MS = 8_000;
+/** Some sign-ins only pass through another site's page, and go on by themselves. */
+const PASSING_MS = 3_000;
 
 const PERSON = 1, GROUP = 2, PUBLIC = 3, NOTE_TO_SELF = 6;
 /** What the numbers in `attributes` and `permissions` stand for. */
@@ -114,9 +116,15 @@ const newTag = (win: Win): string =>
 export function talkPage(doc: Document, plainWindow: Window): MessagingPage {
   const win = plainWindow as TalkWindow;
 
+  /** With single sign-on, the server sends the user to a sign-in page that isn't NextCloud's. */
+  const isElsewhere = (): boolean =>
+    doc.readyState === 'complete' && !doc.body?.id.startsWith('body-') && !/\/(apps\/spreed|call)(\/|$)/.test(win.location.pathname);
+
   const waitUntilReady = async (ctx: JobContext): Promise<void> => {
-    for (;;) {
-      if (doc.body?.id === 'body-login') throw new PageError('NotSignedIn', 'Talk is waiting for you to sign in.');
+    for (let elsewhere = 0; ; elsewhere = isElsewhere() ? elsewhere + POLL_MS : 0) {
+      if (doc.body?.id === 'body-login' || elsewhere > PASSING_MS) {
+        throw new PageError('NotSignedIn', 'Talk is waiting for you to sign in.');
+      }
       if (doc.body?.id === 'body-user' && win.OC) return;
       ctx.check();
       await ctx.sleep(POLL_MS);
@@ -255,6 +263,7 @@ export function talkPage(doc: Document, plainWindow: Window): MessagingPage {
 
     async send(key, text, ctx) {
       const room = await roomFor(key, ctx);
+      await ctx.clearToSend();
       lastCheck('Talk', () => win.navigator.onLine !== false, ctx);
 
       const tag = newTag(win);

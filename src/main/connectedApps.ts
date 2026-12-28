@@ -5,9 +5,9 @@ import type { HubConnectedApps, PairingEnded } from '../shared/hubTypes';
  * Connected Apps: which other programs may find chats and send messages through Loft.
  *
  * Two gates, both needed: a switch that is off by default, and a token each app gets by being
- * paired. The switch alone would let every program on the session bus in as soon as it was
- * turned on for one of them, and Loft cannot tell callers apart by looking at the bus (from
- * inside the Flatpak a caller's process is not visible).
+ * paired. The switch alone would let every program the user runs in as soon as it was turned on
+ * for one of them, and Loft cannot tell callers apart (from inside the Flatpak a caller's
+ * process is not visible).
  *
  * What pairing does NOT stop is a program running as the user outside any sandbox: it can
  * read Loft's own signed-in partitions, let alone a token. See docs/ari-messaging-reply.md.
@@ -87,7 +87,7 @@ export interface ConnectedAppsDeps {
   save(): void;
   /** Something the settings page shows has changed. */
   onChange(): void;
-  /** The switch moved. Drives the D-Bus property's change signal. */
+  /** The switch moved. Programs on the Linux bus are told. */
   onEnabledChange(enabled: boolean): void;
   now(): number;
   setTimer(fn: () => void, ms: number): unknown;

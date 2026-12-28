@@ -34,11 +34,17 @@ export type PageErrorCode =
  */
 export interface PageRequest { id: number; job: PageJob; deadline: number }
 
-export type PageReply =
-  /** The page has the request. Main repeats a request until it hears this. */
-  | { id: number; kind: 'started' }
-  | { id: number; kind: 'done'; list?: ChatList }
-  | { id: number; kind: 'failed'; code: PageErrorCode; message: string };
+/**
+ * `from` is a number each page makes up as it loads. A service can move from one page to another
+ * in the middle of a call, and only the page that was cleared to send knows what became of the
+ * message.
+ */
+export type PageReply = { id: number; from: number } & (
+  | { kind: 'done'; list?: ChatList }
+  | { kind: 'failed'; code: PageErrorCode; message: string }
+);
 
 export const REQUEST_CHANNEL = 'messaging:request';
 export const REPLY_CHANNEL = 'messaging:reply';
+/** Asked by a page that is about to send, with the request's id and its own `from`. True is a yes. */
+export const CLEAR_CHANNEL = 'messaging:clear';

@@ -78,7 +78,7 @@ function context(over: { check?: () => void; budget?: number; onSleep?: (slept: 
   };
   const timeLeft = (): number => (over.budget ?? 27_500) - slept;
   const check = over.check ?? ((): void => { if (timeLeft() <= 0) throw new PageError('Timeout', 'time'); });
-  const ctx: JobContext = { sleep, check, timeLeft, afterwards: (t) => { tidies.push(t); } };
+  const ctx: JobContext = { sleep, check, timeLeft, clearToSend: async () => {}, afterwards: (t) => { tidies.push(t); } };
   return { ctx, slept: () => slept, finish: async () => { for (const t of tidies) await t({ sleep, check: () => {} }); } };
 }
 const page = () => slackPage(document, window);
@@ -217,6 +217,17 @@ describe('list', () => {
 describe('send', () => {
   const send = (key: string, text: string, c = context()) => page().send(key, text, c.ctx);
   const elementsOf = (a: Asked) => JSON.parse(a.args.blocks)[0].elements[0].elements;
+
+  it('sends only once Loft has cleared it to', async () => {
+    const server = fakeSlack();
+    const c = context();
+    c.ctx.clearToSend = async () => { expect(server.posts()).toHaveLength(0); throw new PageError('Timeout', 'no'); };
+    expect(await errorOf(send(GAIL, 'hi', c))).toBe('Timeout');
+    expect(server.posts()).toHaveLength(0);
+    c.ctx.clearToSend = async () => { expect(server.posts()).toHaveLength(0); };
+    await send(GAIL, 'hi', c);
+    expect(server.posts()).toHaveLength(1);
+  });
 
   it('hands the server the exact words, once, and touches nothing on the page', async () => {
     const server = fakeSlack();

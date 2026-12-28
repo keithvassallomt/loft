@@ -1,6 +1,6 @@
 import { existsSync, renameSync, writeFileSync, readFileSync, statSync, chmodSync } from 'node:fs';
 import {
-  LoftConfig, defaultConfig, saveConfig, loadConfigResult, cleanupConfigTemps,
+  LoftConfig, defaultConfig, isFileBusy, renameWhenFree, saveConfig, loadConfigResult, cleanupConfigTemps,
   backupConfigPath, corruptConfigPath,
 } from './config';
 
@@ -35,7 +35,12 @@ export interface ConfigStore {
   readonly writable: boolean;
   /** Why the load failed ('error'), or what the backup rescued us from ('recovered'). */
   readonly error?: Error;
-  /** Persist the live config atomically. A no-op — never a throw — when not writable. */
+  /**
+   * Persist the live config atomically. When not writable it does nothing, and never throws.
+   *
+   * When another program has the file open (Windows only) it does not throw either: the
+   * settings are safe in memory, so the save is tried again a little later.
+   */
   save(): void;
   /**
    * Give up on an unreadable config and carry on with a writable empty one, setting the
@@ -101,7 +106,7 @@ function promoteBackup(backupPath: string, text: string, log: StoreLog): void {
     // Same atomic dance as saveConfig, minus the parse: write beside, then rename.
     const tmp = `${backupPath}.${process.pid}.tmp`;
     writeFileSync(tmp, text, 'utf8');
-    renameSync(tmp, backupPath);
+    renameWhenFree(tmp, backupPath);
   } catch (err) {
     log.warn(`Could not refresh the config backup at ${backupPath}: ${(err as Error)?.message ?? err}`);
   }
@@ -121,11 +126,51 @@ function setAsideTarget(path: string, now: Date): string {
   return `${first}.${stamp}`;
 }
 
+/** When to try again after another program kept a save from landing, in milliseconds. */
+const SAVE_AGAIN = [2_000, 5_000, 15_000, 60_000];
+
+/**
+ * A save that outlasts another program holding the file. Throwing would fail whatever the user
+ * just did, over a settings file that will be free again in a moment.
+ */
+function patientSave(write: () => void, log: StoreLog, busy: (err: unknown) => boolean): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let tries = 0;
+
+  const attempt = (): void => {
+    clearTimeout(timer);
+    try {
+      write();
+      tries = 0;
+    } catch (err) {
+      if (!busy(err)) throw err;
+      const wait = SAVE_AGAIN[tries];
+      if (wait === undefined) {
+        // The next change tries again. Until then nothing is lost but the file being current.
+        log.error(`The settings file is still in use; not saved: ${(err as Error).message}`);
+        tries = 0;
+        return;
+      }
+      if (tries === 0) log.warn('Another program is using the settings file; saving again shortly.');
+      tries += 1;
+      timer = setTimeout(() => {
+        try { attempt(); } catch (e) { log.error(`Could not save the settings: ${(e as Error)?.message ?? e}`); }
+      }, wait);
+      timer.unref?.();
+    }
+  };
+  return attempt;
+}
+
 /**
  * Open the config, with recovery. Call this only from the primary instance, and only after
  * the single-instance lock is held.
  */
-export function openConfigStore(path: string, log: StoreLog = consoleLog): ConfigStore {
+export function openConfigStore(
+  path: string,
+  log: StoreLog = consoleLog,
+  opts: { write?: (path: string, cfg: LoftConfig) => void; busy?: (err: unknown) => boolean } = {},
+): ConfigStore {
   const backupPath = backupConfigPath(path);
   const result = loadConfigResult(path, backupPath);
 
@@ -202,16 +247,15 @@ export function openConfigStore(path: string, log: StoreLog = consoleLog): Confi
   // startFresh() moves both, and ~30 call sites hold this one object.
   let status: ConfigStatus = result.status;
 
-  // Repair the primary from the backup right away, so the next launch is an ordinary
-  // 'loaded' rather than another recovery.
+  const write = opts.write ?? saveConfig;
+  const save = patientSave(() => write(path, config), log, opts.busy ?? isFileBusy);
   const store: ConfigStore = {
     config,
     get status() { return status; },
     get writable() { return writable; },
     error,
     save(): void {
-      if (!writable) return;
-      saveConfig(path, config);
+      if (writable) save();
     },
     startFresh(): { ok: boolean; keptAs?: string } {
       if (writable) return { ok: true };
@@ -243,6 +287,8 @@ export function openConfigStore(path: string, log: StoreLog = consoleLog): Confi
       return { ok: true, keptAs };
     },
   };
+  // Repair the primary from the backup right away, so the next launch is an ordinary
+  // 'loaded' rather than another recovery.
   if (result.status === 'recovered') {
     try {
       store.save();

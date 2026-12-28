@@ -129,7 +129,7 @@ function context(check: () => void = () => {}, budget = 27_500) {
   let slept = 0;
   const tidies: Parameters<JobContext['afterwards']>[0][] = [];
   const sleep = async (ms: number): Promise<void> => { slept += ms; };
-  const ctx: JobContext = { sleep, check, timeLeft: () => budget - slept, afterwards: (tidy) => { tidies.push(tidy); } };
+  const ctx: JobContext = { sleep, check, timeLeft: () => budget - slept, clearToSend: async () => {}, afterwards: (tidy) => { tidies.push(tidy); } };
   return { ctx, slept: () => slept, finish: async () => { for (const tidy of tidies) await tidy({ sleep, check: () => {} }); } };
 }
 const ctx = (check?: () => void): JobContext => context(check).ctx;
@@ -289,6 +289,17 @@ describe('send', () => {
     expect(page.pressed).toEqual(['ic-send-filled']); // and not Schedule, right beside it
     expect(page.of(GAIL).msgs._models.map((m) => m.__x_body)).toEqual(['hi', 'Running late\n\nsorry 🎉']);
     expect(c.slept()).toBeGreaterThan(0);
+  });
+
+  it('sends only once Loft has cleared it to', async () => {
+    const { page } = fakePage([{ id: GAIL, title: 'Gail' }], { acks: [0, 1] });
+    const c = context();
+    c.ctx.clearToSend = async () => { expect(page.pressed).toHaveLength(0); throw new PageError('Timeout', 'no'); };
+    expect(await codeOf(send(GAIL, 'hi', c.ctx))).toBe('Timeout');
+    expect(page.pressed).toHaveLength(0);
+    c.ctx.clearToSend = async () => { expect(page.pressed).toHaveLength(0); };
+    await send(GAIL, 'hi', c.ctx);
+    expect(page.pressed).toHaveLength(1);
   });
 
   it("won't call it sent while it is only showing in the chat", async () => {

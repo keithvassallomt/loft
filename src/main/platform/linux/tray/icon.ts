@@ -1,21 +1,10 @@
 import { join } from 'node:path';
+import { assetsDir } from '../../../assets';
+import type { OverlayKind } from '../../../tray/overlay';
 import type { IconPixmap } from './sniItem';
-
-/** Which overlay the tray icon should carry. */
-export type OverlayKind = 'none' | 'unread' | 'dnd';
 
 /** Canvas size for the composited tray pixmap (matches tray.rs overlay geometry). */
 const SIZE = 48;
-
-/**
- * Pick the overlay for the current aggregate state. DND takes visual precedence
- * over unread (match `tray.rs`: dash when DND, else red dot when unread). Pure.
- */
-export function overlayFor(totalUnread: number, anyDnd: boolean): OverlayKind {
-  if (anyDnd) return 'dnd';
-  if (totalUnread > 0) return 'unread';
-  return 'none';
-}
 
 /**
  * Load the base Loft icon and composite the unread/DND overlay bottom-right,
@@ -23,8 +12,7 @@ export function overlayFor(totalUnread: number, anyDnd: boolean): OverlayKind {
  * Ports `generate_red_dot_overlay` / `generate_dnd_dash_overlay` /
  * `composite_overlay` from `src/combined_tray/tray.rs`.
  *
- * `electron` is required lazily so the pure `overlayFor` stays importable under
- * vitest (which cannot resolve the `electron` module).
+ * `electron` is required lazily because vitest cannot resolve the `electron` module.
  */
 export function compositeTrayIcon(kind: OverlayKind): { width: number; height: number; argb: Buffer } {
   const argb = loadBaseArgb(SIZE);
@@ -39,16 +27,11 @@ export function trayPixmap(kind: OverlayKind): IconPixmap[] {
   return [[width, height, argb]];
 }
 
-/** Absolute path to the shipped base icon (copied to dist/assets at build). */
-function baseIconPath(): string {
-  return join(__dirname, '..', '..', 'assets', 'loft.png');
-}
-
 /** Load the base PNG, resize to SIZE×SIZE, and return straight-alpha ARGB32 bytes. */
 function loadBaseArgb(size: number): Buffer {
   const { nativeImage } = require('electron') as typeof import('electron');
   const argb = Buffer.alloc(size * size * 4);
-  const img = nativeImage.createFromPath(baseIconPath());
+  const img = nativeImage.createFromPath(join(assetsDir, 'loft.png'));
   if (img.isEmpty()) return argb; // transparent base; overlay still renders
   const resized = img.resize({ width: size, height: size });
   const bgra = resized.toBitmap(); // Electron returns *premultiplied* B,G,R,A per pixel

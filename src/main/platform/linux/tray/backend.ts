@@ -1,6 +1,6 @@
 import { startTray } from './index';
 import { startGnomePanelTray } from './gnomePanel';
-import type { Tray, TrayDeps } from './index';
+import type { Tray, TrayDeps } from '../../../tray/types';
 import type { ShellHelperClient } from '../gnome/shellHelper';
 
 export async function startTrayBackend(

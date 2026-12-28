@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { startGnomePanelTray } from '../src/main/tray/gnomePanel';
-import type { TrayDeps } from '../src/main/tray/index';
-import type { ShellHelperClient } from '../src/main/gnome/shellHelper';
+import { startGnomePanelTray } from '../src/main/platform/linux/tray/gnomePanel';
+import type { TrayDeps } from '../src/main/tray/types';
+import type { ShellHelperClient } from '../src/main/platform/linux/gnome/shellHelper';
 
 /** Records the available-channel pushes to the (absent) GNOME helper. */
 function fakeHelper() {

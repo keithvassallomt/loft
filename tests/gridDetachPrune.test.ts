@@ -121,6 +121,8 @@ function make(grid: GridNode | null | undefined, attachIds: string[]): Harness {
     cfg,
     services: () => DEFS as never,
     onQuit: () => true,
+    place: { buttons: false, workAreas: () => [] },
+    askToShare: undefined,
     badge: () => 0,
     problem: () => null,
     iconEpoch: () => 0,

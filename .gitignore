@@ -19,3 +19,6 @@ dist-electron/
 
 # Brainstorming visual companion (superpowers)
 .superpowers/
+
+# The Windows helper is built from native/windows-helper
+/native/windows-helper/target/

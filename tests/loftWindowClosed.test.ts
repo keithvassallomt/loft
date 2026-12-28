@@ -47,6 +47,8 @@ describe('a view that finishes loading after the Loft window has closed', () => 
       cfg: { services: {} },
       services: () => [],
       onQuit: () => true,
+      place: { buttons: false, workAreas: () => [] },
+      askToShare: undefined,
       badge: () => 0,
       problem: () => null,
       iconEpoch: () => 0,

@@ -35,7 +35,7 @@ No window is ever created; it must stay safe to run inside a live session.
 The conclusion that mattered: **exiting on SIGTERM cannot be made to work.** It never
 survives a simultaneous bus death, and the real gap is ~16ms. The identical `app.exit(0)`
 is reliably clean given ~940ms, so the fix had to buy budget rather than shave
-microseconds — hence `src/main/gnome/sessionClient.ts`, which registers with
+microseconds — hence `src/main/platform/linux/gnome/sessionClient.ts`, which registers with
 gnome-session and leaves during its EndSession exchange, while the bus is still healthy.
 
 Also ruled out here, so nobody re-tries them:

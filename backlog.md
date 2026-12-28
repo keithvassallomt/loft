@@ -1,34 +1,57 @@
 # Backlog
 
-What we plan to build next. Update the marks here as the work happens, not afterwards. When an
-item ships, remove it and make sure `CHANGELOG.md` covers it.
-
 - [ ] Not started
 - [/] In progress
 - [x] Done
 
-## Items
-
-- [ ] [Loft on Windows](#loft-on-windows)
-- [ ] [Loft on macOS](#loft-on-macos)
-
----
+When an item ships, remove it and make sure `CHANGELOG.md` covers it.
 
 ## Loft on Windows
 
-Electron and the web pages carry over. The parts around them are written for Linux: tray,
-notifications, start at login, launchers, window focus and packaging. Connected Apps uses D-Bus, so
-it would need another way in.
-
-- [ ] List every Linux-only part, and decide how to separate it from the shared code (this also
-      serves macOS)
-- [ ] Write the plan
+- [x] List the Linux-only parts, settle the decisions and write the plan
+- [x] Try the two riskiest parts on a real Windows PC
+- [x] Stage 1: Move the Linux parts into their own folder
+- [x] Stage 2: Loft opens on Windows
+- [x] Stage 3: Notifications, Do Not Disturb and start at login
+- [x] Stage 4: Screen sharing
+- [x] Stage 5: Connected Apps
+- [ ] Stage 6: Microsoft Store
+  - [x] Open a developer account
+  - [x] Reserve the name, Loft Chat
+  - [x] Decide the name shown in Windows: Loft
+  - [x] Decide what to do about the services' logos inside Loft: keep them
+  - [x] Decide what happens when Windows lets Loft start at login but no service is set to: same as Linux
+  - [ ] Build the package
+  - [ ] List the services when right-clicking Loft on the taskbar
+  - [ ] Build the package in the release workflow
+  - [ ] Test the package on the VM, including start at login
+  - [ ] Write the privacy policy
+  - [ ] Prepare demo logins for the reviewer
+  - [ ] Write the listing
+  - [ ] Submit
+- [ ] Stage 7: Installer on GitHub
+  - [ ] Build an unsigned installer
+  - [ ] Show an update notice with a download link
+  - [ ] Release it
+  - [ ] Add a code signing policy to the home page and download page
+  - [ ] Turn on two-factor login for GitHub and SignPath
+  - [ ] Apply to SignPath
 
 ## Loft on macOS
 
-The same Linux-only parts need replacing. macOS also expects apps to be signed and notarised by
-Apple, and asks the user for permission to use the camera, microphone and screen.
-
-- [ ] Reuse the separation done for Windows, or do it here if macOS comes first
-- [ ] Decide whether to pay for an Apple developer account, which signing needs
+- [x] Get an Apple developer account
 - [ ] Write the plan
+
+## Notifications for incoming calls
+
+- [ ] Log what each of the six services does when a call comes in
+- [ ] Show a notification for an incoming call
+- [ ] Take it away when the call is answered or stops ringing
+- [ ] Make sure the ringtone can be heard
+- [ ] Decide whether a call gets through Do Not Disturb
+
+## Connected Apps: answer `NotSignedIn` in every service
+
+- [x] Confirm the cause
+- [x] Answer `NotSignedIn` instead of `Timeout`
+- [x] Send a message through each of the six services to check the change

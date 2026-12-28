@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveTrayBackend, isGnome } from '../src/main/trayBackend';
+import { resolveTrayBackend, isGnome } from '../src/main/platform/linux/trayBackend';
 
 describe('resolveTrayBackend', () => {
   it('auto → gnome-panel on GNOME', () => {

@@ -1,6 +1,5 @@
-import type { TrayBackend } from '../main/trayBackend';
-
-export type { TrayBackend };
+/** Which tray to use on Linux. `auto` picks by desktop. */
+export type TrayBackend = 'auto' | 'gnome-panel' | 'sni';
 
 /** Per-service auto-open mode. Absent on disk = 'disabled'. */
 export type AutoOpen = 'disabled' | 'login' | 'launch';
@@ -46,9 +45,18 @@ export interface HubKind {
  * (autostartFixFor), because only main knows whether this is a Flatpak and which desktop it
  * is running on; the wording lives in the renderer with the rest of the UI copy.
  */
-export type AutostartFix = 'gnome' | 'flatpak' | 'native';
+export type AutostartFix = 'gnome' | 'flatpak' | 'native' | 'windows';
+
+/** Settings that exist only on some systems. False means: leave it out. */
+export interface HubFeatures {
+  /** A choice between tray styles. */
+  trayStyles: boolean;
+  /** A launcher for one service in the system's app list. */
+  launchers: boolean;
+}
 
 export interface HubGlobals {
+  features: HubFeatures;
   trayBackend: TrayBackend;
   autostartBlocked: boolean;
   /** Only meaningful while autostartBlocked is true. */

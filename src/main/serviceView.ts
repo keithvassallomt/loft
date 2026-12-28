@@ -5,7 +5,7 @@ import { effectiveUrl } from './registry';
 import type { ServiceInstance } from './instances';
 import type { LoftConfig } from './config';
 import type { Rect } from './layout';
-import { configureSession } from './session';
+import { configureSession, type AskToShare } from './session';
 import { dechromeCssFor } from './dechromeCss';
 import { clampZoom } from './zoom';
 import { createStuckWatcher, clearServiceCaches, startInitialLoad } from './recovery';
@@ -123,10 +123,12 @@ function safeSend(view: WebContentsView, channel: string, ...args: unknown[]): v
  * that `mount()` re-checks, or move the initial load into an explicit start() the
  * host calls after mounting.
  */
-export function createServiceView(def: ServiceInstance, cfg: LoftConfig): ServiceView {
+export function createServiceView(
+  def: ServiceInstance, cfg: LoftConfig, askToShare: AskToShare | undefined,
+): ServiceView {
   const partition = `persist:${def.id}`;
   const ses = session.fromPartition(partition);
-  configureSession(ses, partition);
+  configureSession(ses, askToShare);
 
   // Service view (remote URL) — the isolated per-service partition + our preload.
   const serviceView = new WebContentsView({

@@ -61,7 +61,7 @@ function context(over: { check?: () => void; budget?: number; onSleep?: (slept: 
   };
   const timeLeft = (): number => (over.budget ?? 27_500) - slept;
   const check = over.check ?? ((): void => { if (timeLeft() <= 0) throw new PageError('Timeout', 'time'); });
-  const ctx: JobContext = { sleep, check, timeLeft, afterwards: (t) => { tidies.push(t); } };
+  const ctx: JobContext = { sleep, check, timeLeft, clearToSend: async () => {}, afterwards: (t) => { tidies.push(t); } };
   return { ctx, slept: () => slept, finish: async () => { for (const t of tidies) await t({ sleep, check: () => {} }); } };
 }
 const page = () => talkPage(document, window);
@@ -124,11 +124,26 @@ describe('list', () => {
     expect(await errorOf(page().list(c.ctx))).toBe('NotSignedIn');
     expect([c.slept(), server.asked.length]).toEqual([0, 0]);
     document.body.id = '';
+    history.replaceState(null, '', '/index.php/apps/spreed/');
     c = context({ onSleep: (slept) => { if (slept === 3_000) document.body.id = 'body-user'; } });
     expect((await page().list(c.ctx)).complete).toBe(true);
     expect(c.slept()).toBeGreaterThanOrEqual(3_000);
     server.rooms = () => ({ status: 401, data: [] });
     expect(await errorOf(page().list(context().ctx))).toBe('NotSignedIn');
+  });
+
+  it("is signed out on another site's sign-in page, unless that is only passing through", async () => {
+    fakeTalk();
+    document.body.id = '';
+    history.replaceState(null, '', '/realms/work/login');
+    let c = context();
+    expect(await errorOf(page().list(c.ctx))).toBe('NotSignedIn');
+    expect(c.slept()).toBeLessThan(5_000);
+    c = context({ onSleep: (slept) => { if (slept === 2_000) { history.replaceState(null, '', '/apps/spreed/'); document.body.id = 'body-user'; } } });
+    expect((await page().list(c.ctx)).complete).toBe(true);
+    // Talk's own address, with an error from the web server in place of the page.
+    document.body.id = '';
+    expect(await errorOf(page().list(context().ctx))).toBe('Timeout');
   });
 
   it('waits for the server to come back, but not for ever, and does not pester it', async () => {
@@ -161,6 +176,17 @@ describe('list', () => {
 
 describe('send', () => {
   const send = (key: string, text: string, c = context()) => page().send(key, text, c.ctx);
+
+  it('sends only once Loft has cleared it to', async () => {
+    const server = fakeTalk();
+    const c = context();
+    c.ctx.clearToSend = async () => { expect(server.posts()).toHaveLength(0); throw new PageError('Timeout', 'no'); };
+    expect(await errorOf(send(GAIL, 'hi', c))).toBe('Timeout');
+    expect(server.posts()).toHaveLength(0);
+    c.ctx.clearToSend = async () => { expect(server.posts()).toHaveLength(0); };
+    await send(GAIL, 'hi', c);
+    expect(server.posts()).toHaveLength(1);
+  });
 
   it('hands the server the exact words, once, and touches nothing on the page', async () => {
     const server = fakeTalk();

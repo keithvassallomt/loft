@@ -4,6 +4,11 @@ contextBridge.exposeInMainWorld('loft', {
   zoomIn: () => ipcRenderer.send('titlebar:zoom-in'),
   zoomOut: () => ipcRenderer.send('titlebar:zoom-out'),
   close: () => ipcRenderer.send('titlebar:close'),
+  minimize: () => ipcRenderer.send('titlebar:minimize'),
+  toggleMaximize: () => ipcRenderer.send('titlebar:toggle-maximize'),
+  /** Main sends this only on systems whose title bars have the two buttons. */
+  onSetWindowButtons: (cb: (state: { maximized: boolean }) => void) =>
+    ipcRenderer.on('titlebar:set-window-buttons', (_e, state: { maximized: boolean }) => cb(state)),
   reload: () => ipcRenderer.send('titlebar:reload'),
   onSetService: (cb: (name: string) => void) =>
     ipcRenderer.on('titlebar:set-service', (_e, name: string) => cb(name)),

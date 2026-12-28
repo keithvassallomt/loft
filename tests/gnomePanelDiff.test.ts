@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { diffPanelServices, type PanelSnapshot } from '../src/main/tray/gnomePanel';
+import { diffPanelServices, type PanelSnapshot } from '../src/main/platform/linux/tray/gnomePanel';
 
 const snap = (o: Partial<PanelSnapshot> & { id: string }): PanelSnapshot =>
   ({ displayName: o.id, visible: false, badge: 0, dnd: false, ...o });

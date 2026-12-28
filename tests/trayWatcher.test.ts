@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as dbus from 'dbus-next';
-import { WATCHER_BACKOFF_SECONDS, connectSni, nextBackoff } from '../src/main/tray/watcher';
+import { WATCHER_BACKOFF_SECONDS, connectSni, nextBackoff } from '../src/main/platform/linux/tray/watcher';
 
 vi.mock('dbus-next', () => ({ sessionBus: vi.fn() }));
 

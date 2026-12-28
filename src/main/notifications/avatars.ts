@@ -1,12 +1,11 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { homedir } from 'node:os';
+import { dataHome as defaultDataHome } from '../paths';
 
 export const AVATAR_TTL_MS = 3_600_000;
 
 export function avatarCacheDir(dataHome?: string): string {
-  const base = dataHome || process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share');
-  return join(base, 'loft', 'avatars');
+  return join(dataHome || defaultDataHome(), 'loft', 'avatars');
 }
 
 export function avatarCacheKey(input: string): string {

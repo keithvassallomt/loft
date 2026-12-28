@@ -29,7 +29,7 @@ vi.mock('dbus-next', () => ({
 }));
 
 const { spawn } = await import('node:child_process');
-const { defaultSystemDndDeps } = await import('../src/main/notifications/systemDnd');
+const { defaultSystemDndDeps } = await import('../src/main/platform/linux/notifications/systemDnd');
 
 const FLATPAK_GNOME = { XDG_CURRENT_DESKTOP: 'GNOME', FLATPAK_ID: 'chat.loft.Loft' };
 

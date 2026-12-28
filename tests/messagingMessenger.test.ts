@@ -104,7 +104,7 @@ function context(over: { check?: () => void; budget?: number; onSleep?: (slept: 
     await new Promise<void>((r) => { nextTurn(r); });
   };
   const ctx: JobContext = {
-    sleep, check: over.check ?? (() => {}), timeLeft: () => (over.budget ?? 27_500) - slept, afterwards: (t) => { tidies.push(t); },
+    sleep, check: over.check ?? (() => {}), timeLeft: () => (over.budget ?? 27_500) - slept, clearToSend: async () => {}, afterwards: (t) => { tidies.push(t); },
   };
   return { ctx, slept: () => slept, finish: async (check = (): void => {}) => { for (const t of tidies) await t({ sleep, check }); } };
 }
@@ -582,6 +582,18 @@ describe('send', () => {
     await c.finish();
     expect(ui).toMatchObject({ open: SAMS, text: 'for Sam' });
     expect([...ui.drafts]).toEqual([[SAMS, 'for Sam']]);
+  });
+
+  it('sends only once Loft has cleared it to', async () => {
+    const { ui } = setUp();
+    const c = context();
+    c.ctx.clearToSend = async () => { expect(ui.pressed).toHaveLength(0); throw new PageError('Timeout', 'no'); };
+    expect(await errorOf(send(GAILS, 'hi', c))).toBe('Timeout');
+    expect(ui.pressed).toHaveLength(0);
+    expect(ui.text).toBe('');
+    c.ctx.clearToSend = async () => { expect(ui.pressed).toHaveLength(0); };
+    await send(GAILS, 'hi', c);
+    expect(ui.pressed).toHaveLength(1);
   });
 
   it('closes the chat when none was open, and leaves a chat alone that was open all along', async () => {

@@ -3,6 +3,20 @@ document.getElementById('zoom-in')!.addEventListener('click', () => window.loft.
 document.getElementById('zoom-out')!.addEventListener('click', () => window.loft.zoomOut());
 document.getElementById('close')!.addEventListener('click', () => window.loft.close());
 
+// Minimize and maximize: hidden until main says this system's title bars have them.
+const minimizeEl = document.getElementById('minimize') as HTMLButtonElement;
+const maximizeEl = document.getElementById('maximize') as HTMLButtonElement;
+const maximizeShape = document.getElementById('maximize-shape')!;
+minimizeEl.addEventListener('click', () => window.loft.minimize());
+maximizeEl.addEventListener('click', () => window.loft.toggleMaximize());
+window.loft.onSetWindowButtons(({ maximized }) => {
+  document.body.classList.add('window-buttons');
+  minimizeEl.hidden = maximizeEl.hidden = false;
+  maximizeEl.title = maximized ? 'Restore' : 'Maximize';
+  // One square, or two with the back one showing past the front one.
+  maximizeShape.setAttribute('d', maximized ? 'M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2' : 'M.5.5h9v9h-9z');
+});
+
 // Main sends the service display name once the titlebar has finished loading.
 const nameEl = document.getElementById('name')!;
 window.loft.onSetService((name: string) => { nameEl.textContent = name; });

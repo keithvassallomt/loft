@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -340,5 +340,55 @@ describe('config store — starting fresh after an unreadable config', () => {
 
   it('a secondary instance can never start fresh', () => {
     expect(notLoadedStore().startFresh()).toEqual({ ok: false });
+  });
+});
+
+describe('config store: a settings file another program has open (Windows)', () => {
+  const busy = Object.assign(new Error('EPERM: rename'), { code: 'EPERM' });
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** A store whose first `refusals` saves fail. */
+  function open(refusals: number) {
+    const written: string[] = [];
+    let left = refusals;
+    const store = openConfigStore(path, silent, {
+      busy: (e) => e === busy,
+      write: (_p, cfg) => { if (left > 0) { left -= 1; throw busy; } written.push(JSON.stringify(cfg)); },
+    });
+    return { store, written };
+  }
+
+  it('does not throw, and saves once the file is free, with everything changed since', () => {
+    const { store, written } = open(2);
+    store.config.globalDnd = true;
+    expect(() => store.save()).not.toThrow();
+    store.config.debug = true;
+    vi.advanceTimersByTime(7_000);
+    expect(written).toEqual([JSON.stringify({ services: {}, globalDnd: true, debug: true })]);
+    vi.advanceTimersByTime(120_000);
+    expect(written).toHaveLength(1);
+  });
+
+  it('a save that works in the meantime ends the waiting', () => {
+    const { store, written } = open(1);
+    store.save();
+    store.save();
+    vi.advanceTimersByTime(120_000);
+    expect(written).toHaveLength(1);
+  });
+
+  it('stops trying after a while, and starts again with the next change', () => {
+    const { store, written } = open(5);
+    store.save();
+    vi.advanceTimersByTime(600_000);
+    expect(written).toHaveLength(0);
+    store.save();
+    expect(written).toHaveLength(1);
+  });
+
+  it('still throws for anything else, like a full disk', () => {
+    const store = openConfigStore(path, silent, { write: () => { throw new Error('ENOSPC'); } });
+    expect(() => store.save()).toThrow('ENOSPC');
   });
 });

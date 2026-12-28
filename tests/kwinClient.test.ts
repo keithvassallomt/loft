@@ -19,7 +19,7 @@ vi.mock('dbus-next', () => {
   return { sessionBus: () => bus, Message };
 });
 
-import { createKwinClient } from '../src/main/kde/kwin';
+import { createKwinClient } from '../src/main/platform/linux/kde/kwin';
 
 beforeEach(() => { sent.length = 0; failCall = false; });
 

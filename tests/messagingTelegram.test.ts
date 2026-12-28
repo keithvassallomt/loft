@@ -93,7 +93,7 @@ function context(over: { check?: () => void; budget?: number; onSleep?: (slept: 
   };
   const timeLeft = (): number => (over.budget ?? 27_500) - slept;
   const check = over.check ?? ((): void => { if (timeLeft() <= 0) throw new PageError('Timeout', 'time'); });
-  const ctx: JobContext = { sleep, check, timeLeft, afterwards: (t) => { tidies.push(t); } };
+  const ctx: JobContext = { sleep, check, timeLeft, clearToSend: async () => {}, afterwards: (t) => { tidies.push(t); } };
   return { ctx, slept: () => slept, finish: async () => { for (const t of tidies) await t({ sleep, check: () => {} }); } };
 }
 const errorOf = async (work: Promise<unknown>): Promise<string> =>
@@ -266,6 +266,17 @@ describe('send', () => {
     expect(tg.sent).toEqual([{ chat: PEOPLE[0], text, lastMessageId: 77, localMessage: { id: 77.001, chatId: GAIL, content: { text: { text } } } }]);
     expect([window.location.hash, document.body.innerHTML]).toEqual([`#${BOB}`, before]);
     expect(tg.page.sendTouchesPage).toBe(false);
+  });
+
+  it('sends only once Loft has cleared it to', async () => {
+    const tg = fakeTelegram();
+    const c = context();
+    c.ctx.clearToSend = async () => { expect(tg.sent).toHaveLength(0); throw new PageError('Timeout', 'no'); };
+    expect(await errorOf(send(tg, GAIL, 'hi', c))).toBe('Timeout');
+    expect([...tg.sent, ...tg.shown]).toHaveLength(0);
+    c.ctx.clearToSend = async () => { expect(tg.sent).toHaveLength(0); };
+    await send(tg, GAIL, 'hi', c);
+    expect(tg.sent).toHaveLength(1);
   });
 
   it('sends the same words twice when asked twice', async () => {

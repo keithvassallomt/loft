@@ -1,0 +1,39 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1a1a1a; --muted: #5c5c5c;
+  --card: #f4f4f6; --divider: #e2e2e6; --accent: #1c71d8; --on-accent: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1e1e20; --fg: #ededed; --muted: #a8a8a8;
+    --card: #2a2a2d; --divider: #3a3a3f; --accent: #62a0ea; --on-accent: #10151c;
+  }
+}
+[hidden] { display: none !important; }
+html, body, form { height: 100%; }
+body { font: 13px system-ui, sans-serif; background: var(--bg); color: var(--fg); user-select: none; }
+form { display: flex; flex-direction: column; }
+main { flex: 1; overflow-y: auto; padding: 16px 20px; }
+section + section { margin-top: 20px; }
+h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+.none { color: var(--muted); }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+
+.source { position: relative; display: block; padding: 8px; border-radius: 8px; background: var(--card); border: 2px solid transparent; }
+.source:hover { border-color: var(--divider); }
+.source:has(input:checked) { border-color: var(--accent); }
+.source:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Still there for the keyboard and for screen readers. */
+.source input { position: absolute; opacity: 0; }
+.picture { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 4px; background: var(--bg); }
+.name { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.name img { width: 16px; height: 16px; flex: none; }
+.name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+footer { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--divider); }
+.sound { display: flex; align-items: center; gap: 8px; margin-right: auto; }
+button { min-width: 88px; padding: 7px 16px; border: 1px solid var(--divider); border-radius: 6px; background: var(--card); color: var(--fg); font: inherit; }
+button:hover:enabled { border-color: var(--accent); }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.primary:disabled { opacity: 0.45; }

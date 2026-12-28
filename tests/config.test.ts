@@ -6,7 +6,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  loadConfig, saveConfig, defaultConfig, reopenDetachedEnabled, effectiveAutoOpen,
+  loadConfig, saveConfig, parseConfig, renameWhenFree, sanitizeBounds,
+  defaultConfig, reopenDetachedEnabled, effectiveAutoOpen,
   loadConfigResult, backupConfigPath, cleanupConfigTemps,
 } from '../src/main/config';
 import { bubbleId } from '../src/main/bubbles';
@@ -459,5 +460,74 @@ describe('cleanupConfigTemps', () => {
     expect(existsSync(theirs)).toBe(true);
     expect(existsSync(fresh)).toBe(true);
     expect(existsSync(p)).toBe(true);
+  });
+});
+
+describe('renameWhenFree', () => {
+  const busy = (code: string): Error => Object.assign(new Error(code), { code });
+  /** A rename that is refused `times` times. */
+  const refused = (times: number, code = 'EPERM') => {
+    const run = { tries: 0, waited: [] as number[] };
+    return {
+      run,
+      opts: {
+        busyCodes: ['EPERM'],
+        rename: () => { run.tries += 1; if (run.tries <= times) throw busy(code); },
+        wait: (ms: number) => { run.waited.push(ms); },
+      },
+    };
+  };
+
+  it('tries again while another program has the file open', () => {
+    const { run, opts } = refused(2);
+    renameWhenFree('a', 'b', opts);
+    expect(run.tries).toBe(3);
+    expect(run.waited).toEqual([10, 20]);
+  });
+
+  it('gives up in well under a second, with the reason', () => {
+    const { run, opts } = refused(Infinity);
+    expect(() => renameWhenFree('a', 'b', opts)).toThrow('EPERM');
+    expect(run.waited.reduce((a, b) => a + b, 0)).toBeLessThan(500);
+  });
+
+  it('fails at once for any other error, and for every error on Linux', () => {
+    const other = refused(Infinity, 'ENOSPC');
+    expect(() => renameWhenFree('a', 'b', other.opts)).toThrow('ENOSPC');
+    expect(other.run.tries).toBe(1);
+    const linux = refused(Infinity);
+    expect(() => renameWhenFree('a', 'b', { ...linux.opts, busyCodes: undefined })).toThrow('EPERM');
+    expect(linux.run.tries).toBe(1);
+  });
+
+  it('really waits', () => {
+    const { opts } = refused(2);
+    const start = performance.now();
+    renameWhenFree('a', 'b', { busyCodes: opts.busyCodes, rename: opts.rename });
+    expect(performance.now() - start).toBeGreaterThanOrEqual(29);
+  });
+});
+
+describe('login data waiting to be deleted', () => {
+  const load = (deletePartitions: unknown, services = {}) =>
+    parseConfig(JSON.stringify({ services, deletePartitions })).deletePartitions;
+
+  it('keeps only names Loft gives its own folders, because each one gets deleted', () => {
+    expect(load(['whatsapp', 'slack-2', 'slack-2', '..', '../..', 'whatsapp/..', '', 'whatsapp-1', 'Default', 7]))
+      .toEqual(['whatsapp', 'slack-2']);
+    expect(load('whatsapp')).toBeUndefined();
+    expect(load(['..'])).toBeUndefined();
+  });
+
+  it('never names an account that is in use', () => {
+    expect(load(['whatsapp', 'slack'], { whatsapp: {} })).toEqual(['slack']);
+  });
+});
+
+describe('a maximized window', () => {
+  it('is remembered, and absent means no', () => {
+    const window = { x: 1, y: 2, width: 3, height: 4 };
+    expect(sanitizeBounds({ ...window, maximized: true })).toEqual({ ...window, maximized: true });
+    for (const maximized of [false, 'yes', undefined]) expect(sanitizeBounds({ ...window, maximized })).toEqual(window);
   });
 });

@@ -3,7 +3,7 @@ import esbuild from 'esbuild';
 import { RENDERER_BUNDLES, BUNDLE_OPTIONS, bundleRenderer } from '../scripts/bundleRenderer.mjs';
 
 /**
- * The five renderer entry points are loaded by their index.html as `<script src="...">`
+ * The renderer entry points are loaded by their index.html as `<script src="...">`
  * (three as type="module", titlebar and recovery as classic scripts). Whatever builds them
  * must therefore emit something a browser can execute directly.
  *
@@ -23,7 +23,7 @@ import { RENDERER_BUNDLES, BUNDLE_OPTIONS, bundleRenderer } from '../scripts/bun
  * through a tsc invocation that emits CommonJS.
  */
 describe('browser renderer scripts', () => {
-  // One build for all five, in memory — nothing is written to dist.
+  // One build for all of them, in memory. Nothing is written to dist.
   const built = bundleRenderer({ write: false }).then((results) =>
     results.map((r, i) => ({
       entry: RENDERER_BUNDLES[i].entry,
@@ -32,7 +32,7 @@ describe('browser renderer scripts', () => {
   );
 
   it('builds every entry listed in RENDERER_BUNDLES', async () => {
-    expect((await built).length).toBe(5);
+    expect((await built).length).toBe(6);
   });
 
   it.each(RENDERER_BUNDLES.map((b) => b.entry))('%s is browser-executable', async (entry) => {

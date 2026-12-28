@@ -29,7 +29,7 @@ vi.mock('dbus-next', () => ({
 
 import {
   requestPath, backgroundOptions, requestAutostart, defaultPortalDeps, type PortalDeps,
-} from '../src/main/portal/background';
+} from '../src/main/platform/linux/portal/background';
 
 /** Fake portal: records the call, then fires whatever Response we tell it to. */
 function fake(

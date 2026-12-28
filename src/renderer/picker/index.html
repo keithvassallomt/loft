@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:" />
+    <title>Choose what to share</title>
+    <link rel="stylesheet" href="picker.css" />
+  </head>
+  <body>
+    <form id="form">
+      <main>
+        <section>
+          <h2>Screens</h2>
+          <div class="list" id="screen"></div>
+        </section>
+        <section>
+          <h2>Windows</h2>
+          <div class="list" id="window"></div>
+          <p class="none" id="none" hidden>No windows are open. A minimized window has to be opened first.</p>
+        </section>
+      </main>
+      <footer>
+        <label class="sound" id="sound-row" hidden>
+          <input type="checkbox" id="sound" />
+          <span>Share this computer's sound too</span>
+        </label>
+        <button type="button" id="cancel">Cancel</button>
+        <button type="submit" id="share" class="primary" disabled>Share</button>
+      </footer>
+    </form>
+    <script src="picker.js"></script>
+  </body>
+</html>

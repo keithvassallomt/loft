@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { NotifyParams, NotificationServer } from '../src/main/notifications/dbus';
+import type { NotifyParams, NotificationServer } from '../src/main/notifications/types';
 import type { NotificationsDeps } from '../src/main/notifications';
 
 // startNotifications talks to the real session bus (connectNotificationServer)
@@ -7,16 +7,16 @@ import type { NotificationsDeps } from '../src/main/notifications';
 // in a test run, so both are replaced with in-memory fakes. Everything else
 // (the gate wiring, pending-map click routing, DND push plumbing) is real.
 const connectNotificationServerMock = vi.fn();
-vi.mock('../src/main/notifications/dbus', () => ({
+vi.mock('../src/main/platform/linux/notifications/dbus', () => ({
   connectNotificationServer: (...args: unknown[]) => connectNotificationServerMock(...args),
 }));
 
 const watchSystemDndMock = vi.fn();
-vi.mock('../src/main/notifications/systemDnd', () => ({
+vi.mock('../src/main/platform/linux/notifications/systemDnd', () => ({
   watchSystemDnd: (...args: unknown[]) => watchSystemDndMock(...args),
 }));
 
-import { startNotifications } from '../src/main/notifications';
+import { startNotifications } from '../src/main/platform/linux/notifications';
 
 function makeFakeServer(): NotificationServer & { notifyCalls: NotifyParams[]; fireAction(id: number): void } {
   const notifyCalls: NotifyParams[] = [];
@@ -127,7 +127,7 @@ describe('startNotifications', () => {
     await n.handle('messenger', { title: 'Ann', body: 'hi', href: '/t/123' });
 
     expect(server.notifyCalls).toEqual([
-      { appName: 'messenger', appIcon: '/icons/messenger.png', summary: 'Ann', body: 'hi', imagePath: undefined },
+      { service: 'messenger', appName: 'messenger', appIcon: '/icons/messenger.png', summary: 'Ann', body: 'hi', imagePath: undefined },
     ]);
 
     server.fireAction(1); // the id returned by the fake server's first notify()

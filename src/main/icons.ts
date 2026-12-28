@@ -1,6 +1,9 @@
-import { readdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { BRAND_ICON, CUSTOM_ICON } from './instances';
+import { BRAND_ICON, CUSTOM_ICON, type ServiceInstance } from './instances';
+import { iconsDir } from './paths';
+
+type Env = NodeJS.ProcessEnv;
 
 /** Where the generated variant PNGs live, relative to the bundled icons dir. */
 const VARIANTS_SUBDIR = 'variants';
@@ -81,4 +84,36 @@ export function iconCandidates(l: IconLookup): string[] {
   const last = join(l.assetsDir, `${l.id}.png`);
   if (!out.includes(last)) out.push(last);
   return out;
+}
+
+/**
+ * Put this instance's icon where everything that needs a real file can find it:
+ * `~/.local/share/loft/icons/<id>.png`. Returns that path either way.
+ *
+ * Not just for launchers any more. A second instance has no bundled `<id>.png`, so
+ * without this its rail icon, its notification avatar and its `.desktop` all point at
+ * nothing — which is why every add and every icon change calls it.
+ *
+ * A custom icon is left untouched: main wrote that file from the user's own image, and
+ * there is no source left to re-copy from.
+ */
+export function deployInstanceIcon(
+  inst: ServiceInstance,
+  opts: { env?: Env; iconSourceDir: string },
+): string {
+  const dir = iconsDir(opts.env);
+  const dst = join(dir, `${inst.id}.png`);
+  if (inst.icon === CUSTOM_ICON) return dst;
+  mkdirSync(dir, { recursive: true });
+  const src = inst.icon === BRAND_ICON
+    ? join(opts.iconSourceDir, `${inst.kind}.png`)
+    : variantPngPath(opts.iconSourceDir, inst.kind, inst.icon);
+  if (existsSync(src)) copyFileSync(src, dst);
+  return dst;
+}
+
+/** Drop a removed instance's deployed icon. Absent is fine — the deploy may never have run. */
+export function removeInstanceIcon(id: string, env: Env = process.env): void {
+  const p = join(iconsDir(env), `${id}.png`);
+  if (existsSync(p)) rmSync(p, { force: true });
 }

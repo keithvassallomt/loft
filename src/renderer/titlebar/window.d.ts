@@ -3,6 +3,9 @@ interface Window {
     zoomIn(): void;
     zoomOut(): void;
     close(): void;
+    minimize(): void;
+    toggleMaximize(): void;
+    onSetWindowButtons(cb: (state: { maximized: boolean }) => void): void;
     reload(): void;
     onSetService(cb: (name: string) => void): void;
     attach(): void;

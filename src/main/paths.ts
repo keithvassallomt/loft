@@ -1,18 +1,16 @@
 import { join } from 'node:path';
-import { homedir } from 'node:os';
+import { basics } from './platform';
 
 type Env = NodeJS.ProcessEnv;
 
+/** Where programs keep their data. Each system has its own rule (platform/<system>/basics.ts). */
 export function dataHome(env: Env = process.env): string {
-  return env.XDG_DATA_HOME || join(env.HOME || homedir(), '.local', 'share');
+  return basics.dataHome(env);
 }
 
+/** Where programs keep their settings. */
 export function configHome(env: Env = process.env): string {
-  return env.XDG_CONFIG_HOME || join(env.HOME || homedir(), '.config');
-}
-
-export function applicationsDir(env: Env = process.env): string {
-  return join(dataHome(env), 'applications');
+  return basics.configHome(env);
 }
 
 export function loftDataDir(env: Env = process.env): string {
@@ -35,8 +33,4 @@ export function partitionsRoot(env: Env = process.env): string {
 
 export function partitionDir(id: string, env: Env = process.env): string {
   return join(partitionsRoot(env), id);
-}
-
-export function autostartDir(env: Env = process.env): string {
-  return join(configHome(env), 'autostart');
 }

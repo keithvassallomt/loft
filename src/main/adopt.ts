@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { getKind, KINDS } from './registry';
 import type { LoftConfig } from './config';
-import { defaultInstanceName, instanceNumber } from './instances';
+import { defaultInstanceName, instanceNumber, kindOfInstanceId } from './instances';
 import { partitionsRoot } from './paths';
 
 type Env = NodeJS.ProcessEnv;
@@ -37,15 +37,6 @@ function looksLoggedIn(dir: string): boolean {
   return SESSION_EVIDENCE.some((f) => existsSync(join(dir, f)));
 }
 
-/** The kind a partition directory belongs to, or undefined if it names none. */
-function kindOfPartition(id: string): string | undefined {
-  const kind = id.includes('-') ? id.slice(0, id.indexOf('-')) : id;
-  if (!getKind(kind)) return undefined;
-  // instanceNumber rejects `whatsapp-1` and `whatsapp-x` — ids Loft never allocates, so a
-  // directory wearing one is not ours to resurrect.
-  return instanceNumber(id, kind) > 0 ? kind : undefined;
-}
-
 /**
  * Session partitions with no config entry, in the order the rail would show them.
  *
@@ -74,7 +65,9 @@ export function findAdoptable(cfg: LoftConfig, env: Env = process.env): AdoptCan
     if (!entry.isDirectory()) continue;
     const id = entry.name;
     if (cfg.services[id] !== undefined) continue;
-    const kind = kindOfPartition(id);
+    // Its folder is still here because it could not be deleted yet. The user did ask.
+    if (cfg.deletePartitions?.includes(id)) continue;
+    const kind = kindOfInstanceId(id); // a folder with any other name is not ours to resurrect
     if (!kind) continue;
     if (!looksLoggedIn(join(partitionsRoot(env), id))) continue;
 
