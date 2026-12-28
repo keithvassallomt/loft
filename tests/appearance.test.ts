@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { colorSchemeToDark, watchAppearance, defaultAppearanceDeps, type AppearanceDeps } from '../src/main/appearance';
+import { colorSchemeToDark, watchAppearance, defaultAppearanceDeps, type AppearanceDeps } from '../src/main/platform/linux/appearance';
 
 describe('colorSchemeToDark', () => {
   it('maps the freedesktop org.freedesktop.appearance color-scheme enum', () => {

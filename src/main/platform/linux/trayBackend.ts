@@ -1,4 +1,4 @@
-export type TrayBackend = 'auto' | 'gnome-panel' | 'sni';
+import type { TrayBackend } from '../../../shared/hubTypes';
 
 /** True when XDG_CURRENT_DESKTOP contains a colon-separated token equal (case-insensitive) to GNOME. */
 export function isGnome(env: NodeJS.ProcessEnv): boolean {

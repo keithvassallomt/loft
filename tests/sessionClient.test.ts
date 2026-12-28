@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createSessionEndHandlers } from '../src/main/gnome/sessionClient';
+import { createSessionEndHandlers } from '../src/main/platform/linux/gnome/sessionClient';
 
 /**
- * Why this exists at all — measured, not assumed (see src/main/shutdown.ts for the full
+ * Why this exists at all — measured, not assumed (see src/main/platform/linux/shutdown.ts for the full
  * write-up). At a Flatpak logout, systemd stops the app's scope, which SIGTERMs the app
  * AND its xdg-dbus-proxy together; the proxy exits in ~16ms, and Chromium aborts
  * (LOG(FATAL), dbus/bus.cc) the instant its D-Bus connection drops while the process is

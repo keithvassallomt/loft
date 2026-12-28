@@ -1,34 +1,16 @@
 import * as dbus from 'dbus-next';
-import type { ServiceInstance } from '../instances';
-import type { Messaging } from '../messaging';
+import type { ServiceInstance } from '../../../instances';
+import type { Messaging } from '../../../messaging';
+import type { RemoteControl, RemoteControlDeps } from '../../../remoteControl';
 import { LoftMessagingObject } from './messagingService';
 
 const { Interface, ACCESS_READ } = dbus.interface;
 const BUS = 'chat.loft.Loft';
 const IFACE = 'chat.loft.Service';
 
-export interface LoftServiceDeps {
-  show(id: string): void;
-  hide(id: string): void;
-  toggle(id: string): void;
-  quitService(id: string): void;
-  getStatus(id: string): [boolean, number, boolean];
-  setDnd(id: string, enabled: boolean): void;
-  setBadgesEnabled(id: string, enabled: boolean): void;
-  quitApp(): void;
-  /** Open/focus the hub window (the GNOME-panel "Loft Settings…" item calls this). */
-  showHub(): void;
-  /** Show the Loft window without switching to the manager. */
-  showWindow(): void;
-  /** Toggle global DND (the GNOME-panel "Do Not Disturb" switch calls this). */
-  setGlobalDnd(enabled: boolean): void;
-  /** Installed accounts to export at startup. */
-  instances(): ServiceInstance[];
-}
-
 /** Per-service object exported at /chat/loft/<DbusName>, interface chat.loft.Service. */
 class LoftServiceObject extends Interface {
-  constructor(private id: string, private deps: LoftServiceDeps) { super(IFACE); }
+  constructor(private id: string, private deps: RemoteControlDeps) { super(IFACE); }
   Show(): void { this.deps.show(this.id); }
   Hide(): void { this.deps.hide(this.id); }
   Toggle(): void { this.deps.toggle(this.id); }
@@ -53,7 +35,7 @@ LoftServiceObject.configureMembers({
 
 /** Root app object at /chat/loft/Loft, interface chat.loft.Loft. */
 class LoftRootObject extends Interface {
-  constructor(private deps: LoftServiceDeps) { super(BUS); }
+  constructor(private deps: RemoteControlDeps) { super(BUS); }
   Quit(): void { this.deps.quitApp(); }
   ShowHub(): void { this.deps.showHub(); }
   ShowWindow(): void { this.deps.showWindow(); }
@@ -74,13 +56,6 @@ LoftRootObject.configureMembers({
  *  future consumer cannot drift. */
 export function objectPathFor(segment: string): string {
   return `/chat/loft/${segment}`;
-}
-
-export interface LoftDbus {
-  exportInstance(inst: ServiceInstance): void;
-  unexportInstance(inst: ServiceInstance): void;
-  /** Signal that the Connected Apps switch moved. */
-  announceMessagingEnabled(enabled: boolean): void;
 }
 
 /** Where createExportRegistry sends the objects it decides to (un)export. Real callers
@@ -127,7 +102,7 @@ export function createExportRegistry<T>(sink: ExportSink<T>) {
   };
 }
 
-export async function startLoftDbusService(deps: LoftServiceDeps, messaging: Messaging): Promise<LoftDbus> {
+export async function startLoftDbusService(deps: RemoteControlDeps, messaging: Messaging): Promise<RemoteControl> {
   const bus = dbus.sessionBus();
   bus.export('/chat/loft/Loft', new LoftRootObject(deps));
   const messagingObject = new LoftMessagingObject(messaging);
@@ -138,7 +113,7 @@ export async function startLoftDbusService(deps: LoftServiceDeps, messaging: Mes
     unexport: (path, obj) => bus.unexport(path, obj),
   });
 
-  const api: LoftDbus = {
+  const api: RemoteControl = {
     exportInstance(inst) {
       registry.exportInstance(inst, () => new LoftServiceObject(inst.id, deps));
     },

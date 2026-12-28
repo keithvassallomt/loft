@@ -458,7 +458,7 @@ export default class LoftShellHelper extends Extension {
         menu.addMenuItem(item);
     }
 
-    // Layout, matching the SNI backend's menu (src/main/tray/dbusMenu.ts):
+    // Layout, matching the SNI backend's menu (src/main/platform/linux/tray/dbusMenu.ts):
     //   Show Window
     //   Do Not Disturb
     //   ----

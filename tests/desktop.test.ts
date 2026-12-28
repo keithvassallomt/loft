@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   isFlatpak, desktopExec, isDevExec, serviceLauncherContent, hubDesktopContent,
-  writeServiceLauncher, removeServiceLauncher, deployInstanceIcon, removeInstanceIcon, ensureHubDesktopEntry,
-} from '../src/main/desktop';
+  writeServiceLauncher, removeServiceLauncher, ensureHubDesktopEntry,
+} from '../src/main/platform/linux/desktop';
+import { deployInstanceIcon, removeInstanceIcon } from '../src/main/icons';
 import { getKind } from '../src/main/registry';
 
 const wa = getKind('whatsapp')!;

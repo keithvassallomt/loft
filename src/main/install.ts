@@ -5,8 +5,7 @@ import {
   allocateInstanceId, allocateInstanceName, defaultInstanceName, instanceNumber,
   listInstances, resolveInstance, type ServiceInstance,
 } from './instances';
-import { pickVariantFor } from './icons';
-import { removeServiceLauncher, deployInstanceIcon, removeInstanceIcon } from './desktop';
+import { deployInstanceIcon, pickVariantFor, removeInstanceIcon } from './icons';
 import { partitionDir } from './paths';
 
 type Env = NodeJS.ProcessEnv;
@@ -98,9 +97,10 @@ export function removeInstance(
   inst: ServiceInstance,
   cfg: LoftConfig,
   deleteData: boolean,
+  removeLauncher: (inst: ServiceInstance) => void,
   env: Env = process.env,
 ): void {
-  removeServiceLauncher(inst, env);
+  removeLauncher(inst);
   removeInstanceIcon(inst.id, env);
   delete cfg.services[inst.id];
   if (deleteData) removePartitionData(inst.id, env);

@@ -1,5 +1,5 @@
-import type { MenuModel } from './dbusMenu';
-import { type OverlayKind, overlayFor } from './icon';
+import type { MenuModel } from './types';
+import { type OverlayKind, overlayFor } from './overlay';
 
 /** Per-service state the tray tracks. */
 export interface ServiceTrayState {

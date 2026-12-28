@@ -2,7 +2,6 @@ import { app, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, powerMonitor
 import { readFile } from 'node:fs/promises';
 import { existsSync, mkdirSync, writeFileSync, rmSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { homedir } from 'node:os';
 import { parseArgs, secondLaunchAction } from './cli';
 import { enableChromiumFeatures } from './chromiumFeatures';
 import { getKind, KINDS, ServiceKind, effectiveUrl } from './registry';
@@ -13,35 +12,28 @@ import { createLoftWindow, LOFT_WINDOW_KEY, type LoftWindow } from './loftWindow
 import type { ServiceHost } from './serviceHost';
 import type { ServiceView } from './serviceView';
 import { clearServiceCaches } from './recovery';
-import { Tray, TrayDeps, TrayServiceSeed } from './tray';
-import { startTrayBackend } from './tray/backend';
-import { startNotifications, Notifications } from './notifications';
-import { createShellHelperClient } from './gnome/shellHelper';
-import { registerSessionClient } from './gnome/sessionClient';
-import { startLoftDbusService, type LoftServiceDeps, type LoftDbus } from './dbus/loftService';
+import type { Tray, TrayDeps, TrayServiceSeed } from './tray/types';
+import type { Notifications } from './notifications';
+import { createPlatform } from './platform';
+import type { StatusLine } from './platform/types';
+import type { RemoteControl, RemoteControlDeps } from './remoteControl';
 import { createConnectedApps } from './connectedApps';
 import { createMessaging, capabilitiesOf } from './messaging';
 import { createMessagingDriver } from './messagingDriver';
 import { REPLY_CHANNEL, type PageReply } from '../shared/messagingWire';
-import { ensureGnomeHelper, defaultHelperInstallDeps } from './gnome/helperInstall';
-import { isGnome, isKde, resolveTrayBackend } from './trayBackend';
-import { createKwinClient, type KwinClient } from './kde/kwin';
-import { startBackgroundStatus } from './gnome/backgroundStatus';
-import { watchAppearance, type AppearanceWatcher } from './appearance';
 import { buildHubState } from './hubState';
 import { registerHubIpc } from './hubIpc';
 import { addInstance, adoptInstance, removeInstance } from './install';
 import { findAdoptable, serverUrlFromCookieHosts, type AdoptCandidate } from './adopt';
-import { syncAutostart, isAutostartEnabled, wantsAutostart, removeLegacyAutostart, autostartFixFor } from './autostart';
-import { createSignalShutdown } from './shutdown';
+import { wantsAutostart } from './autostart';
+import { reconcileServiceLaunchers } from './launchers';
 import { createDebouncedFlush } from './configFlush';
 import { createLivenessMonitor, createWakeDetector, type LivenessMonitor, type WakeDetector } from './liveness';
-import { ensureHubDesktopEntry, writeServiceLauncher, removeServiceLauncher, reconcileServiceLaunchers, serviceLauncherPath, deployInstanceIcon } from './desktop';
 import {
   dbusSegmentFor, listInstances, resolveInstance, validateInstanceName, nameErrorMessage,
   BRAND_ICON, CUSTOM_ICON, kindOf, type ServiceInstance,
 } from './instances';
-import { scanVariants, iconCandidates, variantPngPath } from './icons';
+import { scanVariants, iconCandidates, variantPngPath, deployInstanceIcon } from './icons';
 import {
   bubbleAvatarPath, saveBubbleAvatar, deleteBubbleAvatar, avatarNeedsRefresh,
   type BubbleAvatarDeps,
@@ -51,7 +43,8 @@ import {
   moveBubble,
   bubbleClickAction, bubbleId, pinTarget,
 } from './bubbles';
-import { iconsDir } from './paths';
+import { bundledIconsDir } from './assets';
+import { iconsDir, loftDataDir } from './paths';
 import { migrateConfig } from './migrate';
 import { RAIL_WIDTH, type Rect } from './layout';
 import { railDragOutcome } from './railDrag';
@@ -84,8 +77,7 @@ Menu.setApplicationMenu(null);
 // Before 'ready', or Chromium never sees it (see chromiumFeatures.ts for what it turns on).
 enableChromiumFeatures(app.commandLine);
 
-const dataHome = process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share');
-app.setPath('userData', join(dataHome, 'loft'));
+app.setPath('userData', loftDataDir());
 
 /**
  * Single-instance lock. Taken HERE — immediately after userData is set (Electron keys the
@@ -112,14 +104,14 @@ protocol.registerSchemesAsPrivileged([
 let quitting = false;
 let tray: Tray | undefined;
 let notifications: Notifications | undefined;
-let bgStatus: { refresh(): void } | undefined;
+let statusLine: StatusLine | undefined;
 // Keeps loaded services actually connected across standby/offline (see liveness.ts). Both
 // are held so releaseOsResources can stop their timers on the in-app quit path.
 let liveness: LivenessMonitor | undefined;
 let wakeDetector: WakeDetector | undefined;
 // Follows the desktop light/dark preference and drives nativeTheme.themeSource (see the
 // whenReady startup). Held so releaseOsResources can stop its portal D-Bus connection.
-let appearanceWatcher: AppearanceWatcher | undefined;
+let themeWatcher: { stop(): void } | undefined;
 // Monotonic icon cache-buster. A service icon is re-deployed under the SAME loft://icon/<id>
 // URL, so every renderer that draws it (rail, grid, titlebar, hub) would keep Chromium's
 // cached copy; bumping this on each change and appending it as `?e=<n>` forces a re-fetch.
@@ -140,44 +132,18 @@ const currentConversation = new Map<string, { key: string; title: string; avatar
  * the service loads.
  */
 const unreadKeys = new Map<string, Set<string>>();
-// Set once chat.loft.Loft's D-Bus service comes up — undefined until whenReady's startup
+// Set once other programs can reach Loft (D-Bus on Linux). Undefined until whenReady's startup
 // sequence reaches it, so every add/remove call site optional-chains it (a hub action
-// taken in that window must not throw, just skip the D-Bus side of the update).
-let dbusApi: LoftDbus | undefined;
-// Bundled PNGs live in dist/assets/icons (copy-assets); one dir up from dist/main.
-const iconSourceDir = join(__dirname, '..', 'assets', 'icons');
+// taken in that window must not throw, just skip that side of the update).
+let remoteControl: RemoteControl | undefined;
+const iconSourceDir = bundledIconsDir;
 // Read once: the variant set is fixed for a build, and a readdir per icon lookup would
 // run on every rail repaint.
 const variantIndex = scanVariants(iconSourceDir);
 
-// GNOME-only: bypasses focus-stealing prevention (FocusWindow/HideWindow) and
-// hides minimized Loft windows from alt-tab/overview/dock (SetLoftWindows).
-// The factory opens a session-bus connection synchronously and can throw if no
-// bus daemon exists at all (not just "helper absent") — never let that crash
-// startup (Task 3 review finding).
-const gnome = isGnome(process.env);
-let helper: ReturnType<typeof createShellHelperClient> | undefined;
-if (gnome) {
-  try {
-    helper = createShellHelperClient();
-  } catch (err) {
-    console.error('Failed to create GNOME Shell helper client:', err);
-  }
-}
-// KDE: KWin scripting bypasses focus-stealing prevention (the KDE analog of the
-// GNOME helper's FocusWindow/HideWindow). Only when not GNOME. Never let a missing
-// bus crash startup.
-const kde = !gnome && isKde(process.env);
-let kwin: KwinClient | undefined;
-if (kde) {
-  try { kwin = createKwinClient(); }
-  catch (err) { console.error('Failed to create KWin client:', err); }
-}
-
-// Route window focus/hide to whichever WM integration is active (GNOME helper xor
-// KWin xor nothing). Only one is ever set; both are optional-chained + never-throw.
-function focusExternal(key: string): void { helper?.focusWindow(key); kwin?.focusWindow(key); }
-function hideExternal(key: string): void { helper?.hideWindow(key); kwin?.hideWindow(key); }
+// Everything that depends on the system Loft runs on: tray, notifications, start at login,
+// window focus, launchers (see platform/types.ts). Nothing below checks the system itself.
+const platform = createPlatform();
 
 /**
  * The best existing icon file for a service, for consumers that need a real path
@@ -203,7 +169,7 @@ const config: LoftConfig = configStore.config;
 /**
  * Debounced disk flush for window bounds/zoom — the one config field that used to reach
  * disk only at shutdown, which the session-end handler can no longer afford to do (it has
- * ~21ms under Flatpak and does nothing but exit; see shutdown.ts).
+ * ~21ms under Flatpak and does nothing but exit; see platform/linux/shutdown.ts).
  *
  * 400ms: long enough that a window drag costs one write instead of dozens, short enough
  * that the write has landed long before a user who just resized a window reaches the
@@ -395,7 +361,7 @@ const isActiveService = (id: string): boolean => {
 };
 
 // The WM key (window title) of the host a service lives in — 'Loft' when attached, its
-// own display name when detached (spec §6a). What focusExternal/hideExternal match on.
+// own display name when detached (spec §6a). What platform.windows.focus/hide match on.
 const hostKey = (id: string): string | undefined => {
   const sw = windows.get(id);
   if (sw) return sw.def.displayName;
@@ -432,12 +398,12 @@ function windowKeys(): string[] {
   if (loft) keys.push(LOFT_WINDOW_KEY);
   return keys;
 }
-function syncLoftWindows(): void { helper?.setLoftWindows(windowKeys()); }
+function syncLoftWindows(): void { platform.windows.setOpen(windowKeys()); }
 // A shell restart, suspend/resume, or extension re-enable wipes the helper's key set,
 // and it has no way to ask for it back. Re-send on every (re)appearance: otherwise
 // alt-tab keeps offering windows Loft has hidden to the tray until some unrelated
 // window open/close happens to resync. gnomePanel re-pushes the tray state the same way.
-helper?.onHelperAppeared(() => { syncLoftWindows(); });
+platform.windows.onForgotten(() => { syncLoftWindows(); });
 
 /** Everything the manager renderer draws. Read fresh on every call — it is derived from
  *  config plus wherever the services actually live, and nothing caches it. */
@@ -451,8 +417,8 @@ function hubState(): HubState {
     visible: (id) => hostOf(id)?.isVisible() ?? false,
     badge: (id) => currentBadge.get(id) ?? 0,
     trayBackend: config.trayBackend ?? 'auto',
-    autostartBlocked: wantsAutostart(config.services) && !isAutostartEnabled(),
-    autostartFix: autostartFixFor(),
+    autostartBlocked: wantsAutostart(config.services) && !platform.autostart.isEnabled(),
+    autostartFix: platform.autostart.fix(),
     iconEpoch,
     connectedApps: connectedApps.state(),
   });
@@ -472,7 +438,7 @@ const connectedApps = createConnectedApps({
   config,
   save: () => configStore.save(),
   onChange: () => notifyHub(),
-  onEnabledChange: (enabled) => dbusApi?.announceMessagingEnabled(enabled),
+  onEnabledChange: (enabled) => remoteControl?.announceMessagingEnabled(enabled),
   now: () => Date.now(),
   setTimer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; },
   clearTimer: (h) => clearTimeout(h as NodeJS.Timeout),
@@ -502,13 +468,13 @@ function openService(def: ServiceInstance, minimized: boolean, view?: ServiceVie
   // The reuse check goes through hostOf, not the windows map: a service can live in a
   // shared host now, so "is it already open?" must consult every host.
   const existing = hostOf(def.id);
-  // focusExternal (GNOME helper or KWin) bypasses focus-stealing prevention; fire
+  // platform.windows.focus bypasses focus-stealing prevention; fire
   // it in parallel with the native show — never await (a missing/erroring backend
   // must never block or crash a window action).
   if (existing) {
     existing.show();
     const key = hostKey(def.id);
-    if (key) focusExternal(key);
+    if (key) platform.windows.focus(key);
     return existing;
   }
   const sw = createServiceWindow(def, config, {
@@ -534,7 +500,7 @@ function openService(def: ServiceInstance, minimized: boolean, view?: ServiceVie
   syncLoftWindows();
   // Not when minimized: there is no window on screen to focus, and asking for one could take
   // the keyboard from whatever the user is doing.
-  if (!minimized) focusExternal(def.displayName);
+  if (!minimized) platform.windows.focus(def.displayName);
   tray?.addService({ id: def.id, displayName: def.displayName, segment: dbusSegmentFor(def.id, config), dnd: config.services[def.id]?.dnd ?? false });
   tray?.setRunning(def.id, true);
   tray?.setVisible(def.id, sw.isVisible());
@@ -542,7 +508,7 @@ function openService(def: ServiceInstance, minimized: boolean, view?: ServiceVie
   notifications?.setFocused(def.id, sw.window.isFocused());
   // Its own window: no other tab it can be sitting behind, so always the active one.
   notifications?.setActive(def.id, true);
-  bgStatus?.refresh();
+  statusLine?.refresh();
   loft?.refreshRail(); // the rail lists it as living in its own window now
   notifyHub();
   return sw;
@@ -564,7 +530,7 @@ function attachService(def: ServiceInstance, view?: ServiceView): ServiceHost {
   notifications?.setVisible(def.id, host.isVisible());
   notifications?.setFocused(def.id, l.window.isFocused());
   notifications?.setActive(def.id, isActiveService(def.id));
-  bgStatus?.refresh();
+  statusLine?.refresh();
   notifyHub();
   return host;
 }
@@ -627,7 +593,7 @@ function showService(def: ServiceKind, opts: { preferCell?: boolean } = {}): Ser
     loft.showGrid();
     loft.setFocusedCell(def.id);
     loft.open();
-    focusExternal(LOFT_WINDOW_KEY); // bypass focus-stealing prevention (spec §6a)
+    platform.windows.focus(LOFT_WINDOW_KEY); // bypass focus-stealing prevention (spec §6a)
     const cell = loft.hostOf(def.id);
     if (cell) return cell;
     // ensureAttached declined — the service was uninstalled under a running grid, and the
@@ -638,7 +604,7 @@ function showService(def: ServiceKind, opts: { preferCell?: boolean } = {}): Ser
   host.show();
   // Bypass focus-stealing prevention on the window it actually lives in (spec §6a).
   const key = hostKey(def.id);
-  if (key) focusExternal(key);
+  if (key) platform.windows.focus(key);
   return host;
 }
 
@@ -679,7 +645,7 @@ function toggleService(id: string): void {
   if (host && host.isVisible()) {
     host.hide();
     const key = hostKey(id);
-    if (key) hideExternal(key);
+    if (key) platform.windows.hide(key);
     return;
   }
   const def = getService(id);
@@ -720,15 +686,15 @@ function setServiceSetting(id: string, patch: ServicePatch): void {
     // Re-push the current badge so enabling shows it immediately; disabling clears the indicator.
     host?.setBadge(patch.badgesEnabled ? count : 0);
     tray?.setBadge(id, patch.badgesEnabled ? count : 0);
-    bgStatus?.refresh();
+    statusLine?.refresh();
   }
-  // A launcher toggle takes effect now, not just on next launch. writeServiceLauncher no-ops
-  // under a dev run; removeServiceLauncher clears an existing file.
+  // A launcher toggle takes effect now, not just on next launch. Writing one no-ops under
+  // a dev run; removing one clears an existing file.
   if (patch.launcher !== undefined) {
     const d = getService(id);
     if (d) {
-      if (patch.launcher) writeServiceLauncher(d, { execPath: process.execPath, iconSourceDir });
-      else removeServiceLauncher(d);
+      if (patch.launcher) platform.launchers.write(d);
+      else platform.launchers.remove(d);
     }
   }
   if (patch.customUrl !== undefined) {
@@ -774,7 +740,7 @@ function quitService(id: string): void {
   unreadableData.delete(id);
   liveness?.forget(id);
   messagingDriver.stopped(id);
-  bgStatus?.refresh();
+  statusLine?.refresh();
   loft?.refreshRail();
   loft?.refreshTitlebar();
   notifyHub();
@@ -998,7 +964,7 @@ function reconcileAutostart(): void {
   // user's real login entry — a read failure quietly changing behaviour outside config.json,
   // where no amount of not-saving can undo it.
   if (!configStore.writable) return;
-  // Gated on out-of-sync (wants vs. isAutostartEnabled()) so every call site gets
+  // Gated on out-of-sync (wants vs. platform.autostart.isEnabled()) so every call site gets
   // this for free — this debounces the *success* case only: ticking a second
   // service's "open on startup" when a first one already granted autostart is a
   // no-op, with no portal round-trip and no re-notify (nothing changed). A
@@ -1006,16 +972,16 @@ function reconcileAutostart(): void {
   // deliberately retried on every call (including every app launch) until it's
   // granted — never gate that case away.
   const wants = wantsAutostart(config.services);
-  if (wants === isAutostartEnabled()) return;
+  if (wants === platform.autostart.isEnabled()) return;
   // Under Flatpak this goes through the XDG Background portal, which is async and
   // can leave a permission dialog on screen for up to 120s; natively it resolves
   // immediately. Re-notify the hub once the sync actually settles — otherwise a
   // buildState() taken right after this call returns (e.g. the setServiceSetting
   // IPC handler's own notifyHub()) can read a not-yet-written autostart entry
   // and show a spurious "Loft was denied permission to start at login" warning
-  // while the portal dialog is still pending. Safe: syncAutostart is documented to
+  // while the portal dialog is still pending. Safe: sync() is documented to
   // never reject.
-  void syncAutostart(wants, { execPath: process.execPath, iconSourceDir })
+  void platform.autostart.sync(wants)
     .then(() => notifyHub());
 }
 
@@ -1087,7 +1053,7 @@ if (isPrimaryInstance) {
     // is asleep), so raising still shows something sensible.
     if (!loft?.activeId()) loft?.showManager();
     loft?.open();
-    focusExternal(LOFT_WINDOW_KEY); // bypass focus-stealing prevention (spec §6a), same as showService.
+    platform.windows.focus(LOFT_WINDOW_KEY); // bypass focus-stealing prevention (spec §6a), same as showService.
   });
 
   ipcMain.on('titlebar:zoom-in', (e) => titlebarTarget(e.sender.id)?.setZoom(+0.1));
@@ -1483,14 +1449,14 @@ if (isPrimaryInstance) {
     const inst = getService(id);
     if (!inst) return;
     tray?.setDisplayName(id, inst.displayName);
-    // Rewrite the launcher only when the user asked for one; writeServiceLauncher no-ops
+    // Rewrite the launcher only when the user asked for one; writing it no-ops
     // under a dev run, and re-deploys the icon on the way through.
     if (config.services[id]?.launcher === true) {
-      try { writeServiceLauncher(inst, { execPath: process.execPath, iconSourceDir }); }
+      try { platform.launchers.write(inst); }
       catch (err) { console.error(`Failed to rewrite ${id}'s launcher:`, err); }
     }
     windows.get(id)?.refreshIdentity(inst.displayName);
-    bgStatus?.refresh();
+    statusLine?.refresh();
     // refreshRail is aliased to refreshAll (see loftWindow.ts), which already runs
     // refreshGrid — a separate refreshGrid() call here would just repeat that work.
     loft?.refreshRail();
@@ -1551,7 +1517,7 @@ if (isPrimaryInstance) {
       // A new account must reach the tray and D-Bus now — not at next launch. Before
       // instances, adding a service was rare enough that waiting was invisible; adding
       // a second WhatsApp and finding it missing from the tray menu is not.
-      dbusApi?.exportInstance(inst);
+      remoteControl?.exportInstance(inst);
       tray?.addService({
         id: inst.id, displayName: inst.displayName, dnd: false, segment: inst.dbusSegment,
       });
@@ -1575,9 +1541,9 @@ if (isPrimaryInstance) {
       }
       config.bubbles = removeServiceBubbles(config.bubbles ?? [], id);
       if (config.bubbles.length === 0) delete config.bubbles;
-      removeInstance(inst, config, deleteData);
+      removeInstance(inst, config, deleteData, platform.launchers.remove);
       configStore.save();
-      dbusApi?.unexportInstance(inst);
+      remoteControl?.unexportInstance(inst);
       tray?.removeService(id);
       reconcileAutostart();
       loft?.refreshRail();
@@ -1641,7 +1607,7 @@ if (isPrimaryInstance) {
     const sw = findBySenderId(e.sender.id);
     if (!sw) return;
     currentBadge.set(sw.def.id, payload.count);
-    bgStatus?.refresh();
+    statusLine?.refresh();
     // The rail draws a count for every LOADED service, detached ones included, and
     // sw.setBadge below only reaches the rail when the service is attached — a detached
     // service's rail entry would otherwise sit stale until something else repainted it.
@@ -2050,7 +2016,7 @@ if (isPrimaryInstance) {
     // (rail, titlebar, grid, hub AND the service web views) to re-evaluate the media query
     // live — no per-renderer wiring. The value comes from the XDG Settings portal, which is
     // reachable under Flatpak (gsettings is not — no dconf access) and cross-desktop.
-    appearanceWatcher = watchAppearance((dark) => {
+    themeWatcher = platform.watchTheme((dark) => {
       nativeTheme.themeSource = dark ? 'dark' : 'light';
     });
 
@@ -2099,16 +2065,9 @@ if (isPrimaryInstance) {
       return new Response(null, { status: 404 });
     });
 
-    // On GNOME, ensure the Shell helper is present. It's no longer bundled: we
-    // install it from extensions.gnome.org on the user's OK (GNOME's own dialog
-    // does the download+install+enable, loading it in-process — no relogin). If
-    // declined or GNOME Shell is unavailable, Loft falls back to the SNI tray.
-    if (gnome) {
-      await ensureGnomeHelper(defaultHelperInstallDeps({
-        dataHome,
-        resourcesDir: join(__dirname, '..', 'assets'),
-      }), { mayAsk: !parseArgs(process.argv).minimized });
-    }
+    // On GNOME this may offer to install the Shell helper, which has to be settled before
+    // the tray is chosen.
+    await platform.prepareDesktop({ mayAsk: !parseArgs(process.argv).minimized });
 
     // One combined "Loft" tray icon for all services — SNI (Stage 3a) or, on
     // GNOME with a live helper, a native panel button (Stage 3c).
@@ -2133,17 +2092,13 @@ if (isPrimaryInstance) {
         onQuitService: (id) => quitService(id),
         onToggleDnd: (id, enabled) => { setServiceDnd(id, enabled); tray?.setDnd(id, enabled); notifications?.setServiceDnd(id, enabled); },
         onToggleGlobalDnd: (enabled) => { setGlobalDnd(enabled); notifications?.setGlobalDnd(enabled); },
-        onShowWindow: () => { loft?.open(); focusExternal(LOFT_WINDOW_KEY); },
+        onShowWindow: () => { loft?.open(); platform.windows.focus(LOFT_WINDOW_KEY); },
         // "Settings…" = show the manager tab, not a window of its own — same as the rail
         // menu's Settings… and the D-Bus ShowHub().
-        onShowHub: () => { loft?.showManager(); loft?.open(); focusExternal(LOFT_WINDOW_KEY); },
+        onShowHub: () => { loft?.showManager(); loft?.open(); platform.windows.focus(LOFT_WINDOW_KEY); },
         onQuit: () => { quitting = true; app.quit(); },
       };
-      // gnome-panel requires a live helper; force sni when the helper factory
-      // was skipped (non-GNOME) or threw (Task 3 review finding) so
-      // startTrayBackend never needs to dereference an absent helper.
-      const backend = helper ? resolveTrayBackend(config.trayBackend, process.env) : 'sni';
-      tray = await startTrayBackend(deps, { backend, helper: helper! });
+      tray = await platform.startTray(deps, config.trayBackend);
       // Reflect any windows already open before the tray came up. Since the
       // CLI/open-on-startup launch now runs *after* this block, `windows` is
       // normally empty here and this loop is a defensive no-op — kept for
@@ -2161,7 +2116,7 @@ if (isPrimaryInstance) {
 
     // Desktop notification delivery + DND gating (Stage 3b).
     try {
-      notifications = await startNotifications({
+      notifications = await platform.startNotifications({
         displayName: (id) => getService(id)?.displayName ?? id,
         serviceIconPath,
         sessionFetch: (id, url) => session.fromPartition(`persist:${id}`).fetch(url),
@@ -2194,27 +2149,21 @@ if (isPrimaryInstance) {
       console.error('Failed to start notifications:', err);
     }
 
-    // GNOME Settings → Apps status line ("N services running" / "X: N unread"
-    // via org.freedesktop.portal.Background). GNOME only — no equivalent on
-    // other DEs.
-    if (gnome) {
-      bgStatus = startBackgroundStatus({
-        // Every loaded service, attached or detached: the status line describes the app,
-        // not one window (spec §6a — same reasoning as the tray's aggregate overlay).
-        collect: () => allHosts().map((h) => ({
-          displayName: h.def.displayName,
-          // A badges-disabled service doesn't contribute its unread count to the
-          // aggregate status line (still counts as a running service).
-          badge: config.services[h.def.id]?.badgesEnabled === false ? 0 : (currentBadge.get(h.def.id) ?? 0),
-        })),
-      });
-      bgStatus.refresh();
-    }
+    // GNOME's Settings → Apps line about Loft; undefined everywhere else.
+    // Every loaded service, attached or detached: the status line describes the app,
+    // not one window (spec §6a, the same reasoning as the tray's aggregate overlay).
+    statusLine = platform.startStatusLine(() => allHosts().map((h) => ({
+      displayName: h.def.displayName,
+      // A badges-disabled service doesn't contribute its unread count to the
+      // aggregate status line (still counts as a running service).
+      badge: config.services[h.def.id]?.badgesEnabled === false ? 0 : (currentBadge.get(h.def.id) ?? 0),
+    })));
+    statusLine?.refresh();
 
     // Ensure the hub's own launcher exists for dev/AppImage (packaged/Flatpak ship it).
     try {
-      ensureHubDesktopEntry({ execPath: process.execPath, iconSourceDir });
-    } catch (err) { console.error('ensureHubDesktopEntry failed:', err); }
+      platform.launchers.ensureOwn();
+    } catch (err) { console.error('Failed to write the hub launcher:', err); }
 
     // Config migration (spec 09 §8). Must run before the launcher self-heal below:
     // that loop is what would otherwise act on an unmigrated config. Save only when
@@ -2227,7 +2176,7 @@ if (isPrimaryInstance) {
     // config became writable again.
     if (configStore.writable) {
       try {
-        const { changed } = migrateConfig(config, (id) => existsSync(serviceLauncherPath(id)));
+        const { changed } = migrateConfig(config, platform.launchers.exists);
         if (changed) {
           configStore.save();
           console.log('Migrated config to v2 (per-service launchers are now opt-in)');
@@ -2239,20 +2188,20 @@ if (isPrimaryInstance) {
     // still parses their `--service <id>` form, so they launch the service at login
     // even when "Open on startup" is unticked — inverting the setting the hub shows.
     try {
-      const removed = removeLegacyAutostart(KINDS.map((s) => s.id));
+      const removed = platform.autostart.removeLegacy(KINDS.map((s) => s.id));
       if (removed.length) console.log(`Removed ${removed.length} legacy autostart entr${removed.length === 1 ? 'y' : 'ies'} (v1)`);
     } catch (err) { console.error('Legacy autostart cleanup failed:', err); }
 
     // Enforce each service's opt-in launcher flag (spec 09 Q2 / 09c-3): write a .desktop for
     // services that asked for one, remove it for those that didn't. Idempotent and cheap; it
-    // also repairs a stale/deleted entry. Skipped writes under a dev run (see writeServiceLauncher)
+    // also repairs a stale/deleted entry. Skipped writes under a dev run (see writeServiceLauncher in platform/linux/desktop.ts)
     // so a checkout can't clobber the packaged install's entries.
     reconcileServiceLaunchers(
       Object.keys(config.services),
       (id) => config.services[id]?.launcher === true,
       {
-        write: (id) => { const d = getService(id); if (d) writeServiceLauncher(d, { execPath: process.execPath, iconSourceDir }); },
-        remove: (id) => { const d = getService(id); if (d) removeServiceLauncher(d); },
+        write: (id) => { const d = getService(id); if (d) platform.launchers.write(d); },
+        remove: (id) => { const d = getService(id); if (d) platform.launchers.remove(d); },
       },
     );
 
@@ -2380,7 +2329,7 @@ if (isPrimaryInstance) {
     // GNOME-panel tray menu callbacks). A busy bus name (a leftover/second
     // instance) must not crash startup.
     try {
-      const loftDeps: LoftServiceDeps = {
+      const loftDeps: RemoteControlDeps = {
         // Spec §6b: only the referent of "this service" widens to "this service's host" —
         // Show() on an attached service selects its tab and raises Loft; Hide() hides the
         // Loft window, and with it every other attached service (the documented wart).
@@ -2390,7 +2339,7 @@ if (isPrimaryInstance) {
           if (!host) return;
           host.hide();
           const key = hostKey(id);
-          if (key) hideExternal(key);
+          if (key) platform.windows.hide(key);
         },
         toggle: (id) => toggleService(id),
         quitService: (id) => quitService(id),
@@ -2407,17 +2356,17 @@ if (isPrimaryInstance) {
           configStore.save();
         },
         quitApp: () => { quitting = true; app.quit(); },
-        showHub: () => { loft?.showManager(); loft?.open(); focusExternal(LOFT_WINDOW_KEY); },
+        showHub: () => { loft?.showManager(); loft?.open(); platform.windows.focus(LOFT_WINDOW_KEY); },
         // No showManager(): the window comes back on whatever tab it was on, which is the
-        // whole difference from ShowHub. focusExternal is required — a plain open() is
+        // whole difference from ShowHub. The focus call is required: a plain open() is
         // subject to Wayland's focus-stealing prevention.
-        showWindow: () => { loft?.open(); focusExternal(LOFT_WINDOW_KEY); },
+        showWindow: () => { loft?.open(); platform.windows.focus(LOFT_WINDOW_KEY); },
         setGlobalDnd: (enabled) => { setGlobalDnd(enabled); notifications?.setGlobalDnd(enabled); },
         // Installed accounts, not registry kinds: an uninstalled service must not get a
         // D-Bus object, and a second account of one kind needs its own.
         instances: () => listServices(),
       };
-      dbusApi = await startLoftDbusService(loftDeps, messaging);
+      remoteControl = await platform.startRemoteControl(loftDeps, messaging);
     } catch (err) {
       console.error('Failed to start chat.loft.Loft D-Bus service:', err);
     }
@@ -2484,31 +2433,14 @@ if (isPrimaryInstance) {
     releaseOsResources();
   });
 
-  // Session-end, the RELIABLE path: let gnome-session tell us the logout is happening,
-  // instead of racing the SIGTERM that follows it.
-  //
-  // By the time SIGTERM arrives it is already too late. systemd stops our scope, which
-  // SIGTERMs us and our xdg-dbus-proxy together; the proxy exits in ~16ms, and Chromium
-  // aborts the moment its D-Bus connection drops while we are alive. A harness modelling
-  // that topology proved exiting-on-SIGTERM is not a fix but a coin flip — it never
-  // survived a simultaneous bus death and won about two runs in five at the real gap.
-  // The same app.exit(0) is reliably clean given ~940ms, so the fix is to buy budget, not
-  // to shave microseconds. gnome-session's EndSession exchange completes before it stops
-  // the app scopes, with the bus still healthy — that is the budget. See gnome/sessionClient.ts.
-  if (gnome) {
-    void registerSessionClient(() => app.exit(0));
-  }
-
-  // Fallback for everything that is not GNOME, and for a SIGTERM that arrives without any
-  // session-manager warning at all (kill, systemctl stop, a desktop with no such service).
-  // Deliberately still does NOTHING but exit: any work here loses the race outright.
-  const fastExit = createSignalShutdown({ exit: () => app.exit(0) });
-  for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(sig, fastExit);
+  // Logout or shutdown. The handler must do NOTHING but exit: there may be only ~21ms (see
+  // platform/linux/shutdown.ts).
+  platform.onSessionEnd(() => app.exit(0));
 }
 
 /** Persist every open window's bounds/zoom and flush config. Used by the in-app quit path
  *  (before-quit) ONLY — the session-end signal handler cannot afford it (~21ms under
- *  Flatpak; see shutdown.ts), which is why the same state also flushes continuously via
+ *  Flatpak; see platform/linux/shutdown.ts), which is why the same state also flushes continuously via
  *  boundsFlush. Not allHosts(): persist() is window-shaped (bounds), so it is deliberately
  *  off ServiceHost — a tab has no bounds of its own, and the Loft window persists its own
  *  plus every attached service's zoom. */
@@ -2522,7 +2454,7 @@ function persistAll(): void {
  * Kill OS resources that outlive the process. Runs on the in-app quit path ONLY
  * (before-quit), which has all the time it needs. It deliberately does NOT run on the
  * session-end signal path: that handler has ~21ms under Flatpak and does nothing but
- * exit (see shutdown.ts). Do not "restore" it there.
+ * exit (see platform/linux/shutdown.ts). Do not "restore" it there.
  *
  * Currently just the system-DND watcher, whose GNOME backend spawns a `gsettings monitor`
  * child. Node does not reap spawned children on exit, and `gsettings monitor` only notices
@@ -2534,7 +2466,7 @@ function persistAll(): void {
  *
  * That failure mode is Flatpak-only (no bwrap to hold open otherwise), and under Flatpak
  * the child is no longer spawned at all — the GNOME DND backend is inert there, so it now
- * resolves to the no-op (systemDnd.ts). What remains here covers the unsandboxed builds,
+ * resolves to the no-op (platform/linux/notifications/systemDnd.ts). What remains here covers the unsandboxed builds,
  * where an orphaned monitor is a harmless stray rather than an unstartable app.
  *
  * Best-effort and never throws: an exit path must always reach its exit().
@@ -2546,10 +2478,10 @@ function releaseOsResources(): void {
     wakeDetector?.stop();
     wakeDetector = undefined;
     notifications?.close();
-    // The appearance watcher holds a dbus-next portal connection; leaking it under Flatpak
+    // On Linux the theme watcher holds a dbus-next portal connection; leaking it under Flatpak
     // keeps bwrap alive the same way a stray `gsettings monitor` child would (see above).
-    appearanceWatcher?.stop();
-    appearanceWatcher = undefined; // idempotent: both exit paths can reach here
+    themeWatcher?.stop();
+    themeWatcher = undefined; // idempotent: both exit paths can reach here
   } catch (e) {
     console.error('releaseOsResources failed:', (e as Error)?.message ?? e);
   }

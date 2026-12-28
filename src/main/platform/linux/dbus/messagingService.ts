@@ -1,5 +1,5 @@
 import * as dbus from 'dbus-next';
-import { MessagingError, type Messaging } from '../messaging';
+import { MessagingError, type Messaging } from '../../../messaging';
 
 const { Interface, ACCESS_READ } = dbus.interface;
 const { DBusError, Variant } = dbus;

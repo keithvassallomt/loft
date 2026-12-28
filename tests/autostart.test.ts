@@ -3,9 +3,10 @@ import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, mkdirSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  autostartContent, setAutostart, isAutostartEnabled, wantsAutostart, syncAutostart,
+  autostartContent, setAutostart, isAutostartEnabled, syncAutostart,
   removeLegacyAutostart, autostartFixFor,
-} from '../src/main/autostart';
+} from '../src/main/platform/linux/autostart';
+import { wantsAutostart } from '../src/main/autostart';
 
 const tmps: string[] = [];
 function tmp(): string { const d = mkdtempSync(join(tmpdir(), 'loft-as-')); tmps.push(d); return d; }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { desktopExec } from '../src/main/desktop';
+import { desktopExec } from '../src/main/platform/linux/desktop';
 
 describe('desktopExec', () => {
   it('uses the AppImage path when $APPIMAGE is set', () => {

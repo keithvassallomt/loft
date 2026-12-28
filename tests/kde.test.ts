@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { isKde } from '../src/main/trayBackend';
-import { buildKwinScript } from '../src/main/kde/kwin';
+import { isKde } from '../src/main/platform/linux/trayBackend';
+import { buildKwinScript } from '../src/main/platform/linux/kde/kwin';
 
 describe('isKde', () => {
   it('detects KDE tokens case-insensitively', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { overlayFor } from '../src/main/tray/icon';
+import { overlayFor } from '../src/main/tray/overlay';
 
 describe('overlayFor', () => {
   it('shows DND dash over everything, else unread dot, else none', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { reconcileServiceLaunchers } from '../src/main/desktop';
+import { reconcileServiceLaunchers } from '../src/main/launchers';
 
 describe('reconcileServiceLaunchers', () => {
   it('writes for ids that want a launcher, removes for those that do not', () => {

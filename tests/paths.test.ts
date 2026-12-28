@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
-  dataHome, configHome, applicationsDir, loftDataDir, iconsDir, partitionDir, autostartDir,
+  dataHome, configHome, loftDataDir, iconsDir, partitionDir,
 } from '../src/main/paths';
+import { applicationsDir, autostartDir } from '../src/main/platform/linux/paths';
 
 const xdg = { XDG_DATA_HOME: '/x/data', XDG_CONFIG_HOME: '/x/cfg', HOME: '/home/u' };
 const noXdg = { HOME: '/home/u' } as NodeJS.ProcessEnv;

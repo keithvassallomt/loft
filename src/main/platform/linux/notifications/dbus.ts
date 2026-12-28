@@ -1,6 +1,7 @@
 import * as dbus from 'dbus-next';
 
 import { nextBackoff } from '../dbusRetry';
+import type { NotificationServer, NotifyParams } from '../../../notifications/types';
 
 const BUS = 'org.freedesktop.Notifications';
 const PATH = '/org/freedesktop/Notifications';
@@ -21,20 +22,6 @@ export function buildNotifyArgs(p: {
   hints: Record<string, unknown>;
 }): unknown[] {
   return [p.appName, 0, p.appIcon, p.summary, p.body, ['default', 'Open'], p.hints, -1];
-}
-
-export interface NotifyParams {
-  appName: string;
-  appIcon: string;
-  summary: string;
-  body: string;
-  imagePath?: string;
-  desktopEntry?: string;
-}
-
-export interface NotificationServer {
-  notify(p: NotifyParams): Promise<number>;
-  onActionDefault(cb: (id: number) => void): void;
 }
 
 /** The only part of the notification server's interface this module uses. */

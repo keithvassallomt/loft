@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   parseShowBanners, watchSystemDnd, defaultSystemDndDeps, selectSystemDndBackend,
   shellHelperDeps, inhibitedDeps, type SystemDndDeps, type HelperDndSource,
-} from '../src/main/notifications/systemDnd';
+} from '../src/main/platform/linux/notifications/systemDnd';
 
 describe('parseShowBanners', () => {
   it('parses gsettings get + monitor lines', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { ensureGnomeHelper, HELPER_UUID, type HelperInstallDeps } from '../src/main/gnome/helperInstall';
+import { ensureGnomeHelper, HELPER_UUID, type HelperInstallDeps } from '../src/main/platform/linux/gnome/helperInstall';
 
 function makeDeps(over: Partial<HelperInstallDeps> = {}): HelperInstallDeps & {
   installed: string[]; iconCalls: number;

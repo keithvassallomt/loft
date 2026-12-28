@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { addInstance, adoptInstance, removeInstance, removePartitionData } from '../src/main/install';
 import { getKind } from '../src/main/registry';
 import { resolveInstance } from '../src/main/instances';
+import { removeServiceLauncher } from '../src/main/platform/linux/desktop';
 import type { LoftConfig } from '../src/main/config';
 
 const wa = getKind('whatsapp')!;
@@ -73,7 +74,7 @@ describe('install', () => {
     const part = join(data, 'loft', 'Partitions', 'whatsapp-2');
     mkdirSync(part, { recursive: true });
 
-    removeInstance(resolveInstance('whatsapp-2', cfg)!, cfg, true, env);
+    removeInstance(resolveInstance('whatsapp-2', cfg)!, cfg, true, (i) => removeServiceLauncher(i, env), env);
     expect(cfg.services['whatsapp-2']).toBeUndefined();
     expect(existsSync(join(apps, 'loft-whatsapp-2.desktop'))).toBe(false);
     expect(existsSync(join(icons, 'whatsapp-2.png'))).toBe(false);
@@ -86,7 +87,7 @@ describe('install', () => {
     const cfg: LoftConfig = { services: { whatsapp: { kind: 'whatsapp' } } };
     const part = join(data, 'loft', 'Partitions', 'whatsapp');
     mkdirSync(part, { recursive: true });
-    removeInstance(resolveInstance('whatsapp', cfg)!, cfg, false, env);
+    removeInstance(resolveInstance('whatsapp', cfg)!, cfg, false, (i) => removeServiceLauncher(i, env), env);
     expect(existsSync(part)).toBe(true);
   });
 });

@@ -1,6 +1,5 @@
-import type { TrayBackend } from '../main/trayBackend';
-
-export type { TrayBackend };
+/** Which tray to use on Linux. `auto` picks by desktop. */
+export type TrayBackend = 'auto' | 'gnome-panel' | 'sni';
 
 /** Per-service auto-open mode. Absent on disk = 'disabled'. */
 export type AutoOpen = 'disabled' | 'login' | 'launch';

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createSignalShutdown } from '../src/main/shutdown';
+import { createSignalShutdown } from '../src/main/platform/linux/shutdown';
 
 // Why this handler must do NOTHING but exit — measured at a real GNOME logout,
 // 2026-07-25, on the Flatpak build:

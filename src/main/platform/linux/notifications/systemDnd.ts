@@ -3,6 +3,7 @@ import * as dbus from 'dbus-next';
 import { isGnome, isKde } from '../trayBackend';
 import { isFlatpak } from '../desktop';
 import { DBUS_BACKOFF_SECONDS, nextBackoff } from '../dbusRetry';
+import type { SystemDndWatcher } from '../../../notifications/types';
 
 const SCHEMA = 'org.gnome.desktop.notifications';
 const KEY = 'show-banners';
@@ -29,8 +30,6 @@ export interface SystemDndDeps {
   /** Fires on the initial value (possibly async) AND every change. Returns a stopper. */
   watch(onChange: (dnd: boolean) => void): { stop(): void };
 }
-
-export interface SystemDndWatcher { current(): boolean; stop(): void }
 
 /**
  * GNOME: gsettings show-banners → DND is the negation (banners off = DND on).

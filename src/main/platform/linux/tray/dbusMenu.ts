@@ -1,21 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as dbus from 'dbus-next';
+import { bundledIconsDir } from '../../../assets';
+import type { MenuModel } from '../../../tray/types';
 
 const { Interface, ACCESS_READ } = dbus.interface;
 const Variant = dbus.Variant;
 type Variant = dbus.Variant;
-
-/** The state the menu is rendered from (produced by `TrayModel`). */
-export interface MenuModel {
-  globalDnd: boolean;
-  /** Services with a live window (hidden-to-tray still counts). `segment` rides along
-   *  unused here (the SNI menu's action ids are already `svc:<id>:…`) so the two tray
-   *  backends can share one model — the GNOME panel is the one that dereferences it. */
-  running: Array<{ id: string; label: string; segment: string; unread: boolean; dnd: boolean; visible: boolean }>;
-  /** Configured services with no live window (click to launch). */
-  available: Array<{ id: string; label: string; segment: string }>;
-}
 
 /** dbusmenu property map: `a{sv}`. */
 type Props = Record<string, Variant>;
@@ -39,8 +30,7 @@ function serviceIconData(id: string): number[] | null {
   if (cached !== undefined) return cached;
   let bytes: number[] | null = null;
   try {
-    // dist/main/tray → dist/assets/icons/<id>.png (copied by copy-assets).
-    bytes = Array.from(readFileSync(join(__dirname, '..', '..', 'assets', 'icons', `${id}.png`)));
+    bytes = Array.from(readFileSync(join(bundledIconsDir, `${id}.png`)));
   } catch {
     bytes = null;
   }

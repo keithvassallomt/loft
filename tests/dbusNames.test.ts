@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { dbusName } from '../src/main/dbus/names';
-import { objectPathFor, createExportRegistry } from '../src/main/dbus/loftService';
+import { dbusName } from '../src/main/platform/linux/dbus/names';
+import { objectPathFor, createExportRegistry } from '../src/main/platform/linux/dbus/loftService';
 import type { ServiceInstance } from '../src/main/instances';
 
 describe('dbusName', () => {

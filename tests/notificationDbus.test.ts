@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   buildHints, buildNotifyArgs, createNotificationServer, type NotificationServerDeps,
-} from '../src/main/notifications/dbus';
+} from '../src/main/platform/linux/notifications/dbus';
 
 describe('buildHints', () => {
   it('always includes desktop-entry, adds image-path only when present', () => {

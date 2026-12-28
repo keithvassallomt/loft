@@ -2,8 +2,7 @@ import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { NotificationGate } from './gate';
 import { resolveAvatar, avatarCacheDir, type AvatarDeps } from './avatars';
-import { connectNotificationServer, type NotificationServer } from './dbus';
-import { watchSystemDnd, type SystemDndWatcher } from './systemDnd';
+import type { NotificationsBackend, NotificationServer, SystemDndWatcher } from './types';
 
 export interface NotifyPayload {
   title: string;
@@ -47,8 +46,8 @@ export interface Notifications {
 }
 
 /**
- * Wires the notification gate (DND + focus/visibility), the D-Bus delivery
- * server, and the GNOME system-DND watcher together. Port of the combined
+ * Wires the notification gate (DND + focus/visibility), the system's delivery
+ * server, and its system-DND watcher together. Port of the combined
  * responsibilities of notifications.rs + the daemon's DND plumbing.
  *
  * Connecting to the notification server and watching system DND each degrade
@@ -56,7 +55,10 @@ export interface Notifications {
  * off) rather than crashing the app — a session bus or gsettings failure
  * should not take down the whole daemon.
  */
-export async function startNotifications(deps: NotificationsDeps): Promise<Notifications> {
+export async function createNotifications(
+  deps: NotificationsDeps,
+  backend: NotificationsBackend,
+): Promise<Notifications> {
   const gate = new NotificationGate();
   const knownIds = new Set<string>();
   // The gate itself tracks focused/visible per id but doesn't expose read-back;
@@ -67,9 +69,9 @@ export async function startNotifications(deps: NotificationsDeps): Promise<Notif
 
   let server: NotificationServer | undefined;
   try {
-    server = await connectNotificationServer();
+    server = await backend.connect();
   } catch (err) {
-    // Only a session bus that cannot be opened at all lands here: connectNotificationServer
+    // On Linux only a session bus that cannot be opened at all lands here: connectNotificationServer
     // no longer rejects when org.freedesktop.Notifications is merely absent, because at login
     // it routinely is for a second or two and treating that as final silently killed
     // notifications for the whole session (see createNotificationServer).
@@ -117,7 +119,7 @@ export async function startNotifications(deps: NotificationsDeps): Promise<Notif
   // startup), so close() has to tolerate that.
   let systemDndWatcher: SystemDndWatcher | undefined;
   try {
-    systemDndWatcher = watchSystemDnd((dnd) => {
+    systemDndWatcher = backend.watchSystemDnd((dnd) => {
       gate.setSystemDnd(dnd);
       pushDndToAll();
     });

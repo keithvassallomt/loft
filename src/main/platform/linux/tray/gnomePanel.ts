@@ -1,5 +1,5 @@
-import { TrayModel } from './model';
-import type { Tray, TrayDeps } from './index';
+import { TrayModel } from '../../../tray/model';
+import type { Tray, TrayDeps } from '../../../tray/types';
 import type { ShellHelperClient } from '../gnome/shellHelper';
 
 export interface PanelSnapshot {

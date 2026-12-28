@@ -3,7 +3,7 @@ import {
   createMessaging, unsafeTextReason, capabilitiesOf, MessagingError, MAX_TEXT_LENGTH,
   type Capability, type MessagingDriver,
 } from '../src/main/messaging';
-import { LoftMessagingObject, toDbusError } from '../src/main/dbus/messagingService';
+import { LoftMessagingObject, toDbusError } from '../src/main/platform/linux/dbus/messagingService';
 import { listInstances } from '../src/main/instances';
 import { KINDS } from '../src/main/registry';
 

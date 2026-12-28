@@ -1,8 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, openSync, closeSync, fsyncSync, renameSync, unlinkSync } from 'node:fs';
 import { dirname, basename, join } from 'node:path';
-import { homedir } from 'node:os';
-import type { TrayBackend } from './trayBackend';
-import type { AutoOpen } from '../shared/hubTypes';
+import type { AutoOpen, TrayBackend } from '../shared/hubTypes';
+import { configHome } from './paths';
 import { clampZoom } from './zoom';
 import { services as gridServices, RATIO_MIN, RATIO_MAX, type GridNode } from './gridTree';
 import { sanitizeBubbles, type Bubble } from './bubbles';
@@ -105,8 +104,7 @@ export function effectiveAutoOpen(c?: ServiceConfig): AutoOpen {
 }
 
 export function configPath(): string {
-  const base = process.env.XDG_CONFIG_HOME || join(homedir(), '.config');
-  return join(base, 'loft', 'config.json');
+  return join(configHome(), 'loft', 'config.json');
 }
 
 function isFiniteNumber(v: unknown): v is number {

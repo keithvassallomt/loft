@@ -1,9 +1,9 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ServiceInstance } from './instances';
-import { BRAND_ICON, CUSTOM_ICON } from './instances';
-import { variantPngPath } from './icons';
-import { applicationsDir, iconsDir } from './paths';
+import type { ServiceInstance } from '../../instances';
+import { deployInstanceIcon } from '../../icons';
+import { iconsDir } from '../../paths';
+import { applicationsDir } from './paths';
 
 type Env = NodeJS.ProcessEnv;
 
@@ -62,38 +62,6 @@ export function hubDesktopContent(exec: string, iconPath: string): string {
   );
 }
 
-/**
- * Put this instance's icon where everything that needs a real file can find it:
- * `~/.local/share/loft/icons/<id>.png`. Returns that path either way.
- *
- * Not just for launchers any more. A second instance has no bundled `<id>.png`, so
- * without this its rail icon, its notification avatar and its `.desktop` all point at
- * nothing — which is why every add and every icon change calls it.
- *
- * A custom icon is left untouched: main wrote that file from the user's own image, and
- * there is no source left to re-copy from.
- */
-export function deployInstanceIcon(
-  inst: ServiceInstance,
-  opts: { env?: Env; iconSourceDir: string },
-): string {
-  const dir = iconsDir(opts.env);
-  const dst = join(dir, `${inst.id}.png`);
-  if (inst.icon === CUSTOM_ICON) return dst;
-  mkdirSync(dir, { recursive: true });
-  const src = inst.icon === BRAND_ICON
-    ? join(opts.iconSourceDir, `${inst.kind}.png`)
-    : variantPngPath(opts.iconSourceDir, inst.kind, inst.icon);
-  if (existsSync(src)) copyFileSync(src, dst);
-  return dst;
-}
-
-/** Drop a removed instance's deployed icon. Absent is fine — the deploy may never have run. */
-export function removeInstanceIcon(id: string, env: Env = process.env): void {
-  const p = join(iconsDir(env), `${id}.png`);
-  if (existsSync(p)) rmSync(p, { force: true });
-}
-
 /** Where a service's launcher lives. Keyed by id: config keys are ids, and may
  *  outlive their registry entry. */
 export function serviceLauncherPath(id: string, env?: Env): string {
@@ -135,19 +103,6 @@ export function writeServiceLauncher(
 export function removeServiceLauncher(inst: ServiceInstance, env: Env = process.env): void {
   const p = launcherPath(inst, env);
   if (existsSync(p)) rmSync(p, { force: true });
-}
-
-/** Enforce each service's opt-in launcher flag: write the .desktop for services that want one,
- *  remove it for those that do not. Per-id try/catch so one unwritable entry can't skip the rest. */
-export function reconcileServiceLaunchers(
-  ids: string[],
-  wants: (id: string) => boolean,
-  ops: { write: (id: string) => void; remove: (id: string) => void },
-): void {
-  for (const id of ids) {
-    try { (wants(id) ? ops.write : ops.remove)(id); }
-    catch (err) { console.error(`Launcher self-heal failed for ${id}:`, err); }
-  }
 }
 
 /** The hub's own launcher — for dev/AppImage; packaged/Flatpak provide their own. */
