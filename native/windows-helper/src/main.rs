@@ -1,5 +1,5 @@
-//! The two things Loft needs from Windows that Electron doesn't offer: whether Do Not Disturb is
-//! on, and starting at login for the version from the Microsoft Store.
+//! What Loft needs from Windows that Electron doesn't offer: whether Do Not Disturb is on, which
+//! window is in front, and starting at login for the version from the Microsoft Store.
 //!
 //! Loft starts this program and talks to it in lines of text (src/main/platform/windows/helper.ts).
 //!
@@ -9,6 +9,10 @@
 //!   startup read | startup enable | startup disable
 //! and answers each of those with one line, saying how things are now:
 //!   startup enabled | startup disabled | startup blocked | startup unavailable
+//! It is also asked:
+//!   front
+//! and answers with the handle of the window in front, or 0 while there is none:
+//!   front 132276
 //!
 //! It ends when Loft does, because that closes its input.
 
@@ -21,6 +25,7 @@ use windows::core::{IInspectable, Result, HSTRING};
 use windows::ApplicationModel::{StartupTask, StartupTaskState};
 use windows::Foundation::TypedEventHandler;
 use windows::Win32::System::WinRT::{RoInitialize, RO_INIT_MULTITHREADED};
+use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 use windows::UI::Notifications::{
     ToastNotificationManager, ToastNotificationManagerForUser, ToastNotificationMode,
 };
@@ -91,6 +96,9 @@ fn main() {
         let Ok(line) = line else { return };
         if let Some(command) = line.trim().strip_prefix("startup ") {
             say(&format!("startup {}", startup(command).unwrap_or("unavailable")));
+        } else if line.trim() == "front" {
+            // Handles are 32 bits long, in 64-bit programs too.
+            say(&format!("front {}", unsafe { GetForegroundWindow() }.0 as usize as u32));
         }
     }
 }

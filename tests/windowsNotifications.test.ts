@@ -185,6 +185,14 @@ describe('the Windows helper', () => {
     expect(runs[0].said.join('')).toBe('startup read\nstartup enable\n');
   });
 
+  it('says which window is in front, if it knows', async () => {
+    const { helper, runs } = setup();
+    helper.start();
+    const answers = [helper.front(), helper.startup('read'), helper.front(), helper.front()];
+    for (const line of ['front 132276', 'startup enabled', 'front 0', 'front']) runs[0].say(line);
+    expect(await Promise.all(answers)).toEqual([132276, 'enabled', 0, undefined]);
+  });
+
   it('is started again when it ends by itself, but not for ever', async () => {
     const { helper, runs, due, fire, log } = setup();
     helper.start();

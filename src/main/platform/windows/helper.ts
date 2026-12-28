@@ -16,6 +16,9 @@ export interface Helper {
   onDnd(cb: (on: boolean) => void): void;
   /** Read or change start at login. Undefined when the helper did not answer. */
   startup(command: 'read' | 'enable' | 'disable'): Promise<StartupState | undefined>;
+  /** The handle of the window in front, of whatever program. Undefined when the helper did not
+   *  answer. */
+  front(): Promise<number | undefined>;
   stop(): void;
 }
 
@@ -49,12 +52,12 @@ export function createHelper(deps: HelperDeps = systemDeps): Helper {
   let dnd = false;
   const dndCbs: Array<(on: boolean) => void> = [];
   // One answer per question, in order.
-  const waiting: Array<(state: StartupState | undefined) => void> = [];
+  const waiting: Array<(answer: string | undefined) => void> = [];
 
   const heard = (line: string): void => {
     const [topic, value] = line.trim().split(' ');
-    if (topic === 'startup') {
-      waiting.shift()?.(STATES.includes(value) ? value as StartupState : undefined);
+    if (topic === 'startup' || topic === 'front') {
+      waiting.shift()?.(value);
     } else if (topic === 'dnd') {
       const on = value === 'on';
       if (on === dnd) return;
@@ -88,19 +91,28 @@ export function createHelper(deps: HelperDeps = systemDeps): Helper {
     }
   };
 
+  const ask = (question: string): Promise<string | undefined> => {
+    const p = child;
+    if (!p) return Promise.resolve(undefined);
+    return new Promise((resolve) => {
+      const timer = deps.setTimer(() => resolve(undefined), ANSWER_WITHIN);
+      // Stays in line after giving up, so a late answer isn't taken for the next question's.
+      waiting.push((answer) => { deps.clearTimer(timer); resolve(answer); });
+      p.stdin.write(`${question}\n`);
+    });
+  };
+
   return {
     start: () => { if (!child && !stopped) run(); },
     dnd: () => dnd,
     onDnd: (cb) => { dndCbs.push(cb); },
-    startup(command) {
-      const p = child;
-      if (!p) return Promise.resolve(undefined);
-      return new Promise((resolve) => {
-        const timer = deps.setTimer(() => resolve(undefined), ANSWER_WITHIN);
-        // Stays in line after giving up, so a late answer isn't taken for the next question's.
-        waiting.push((state) => { deps.clearTimer(timer); resolve(state); });
-        p.stdin.write(`startup ${command}\n`);
-      });
+    async startup(command) {
+      const answer = await ask(`startup ${command}`);
+      return answer !== undefined && STATES.includes(answer) ? answer as StartupState : undefined;
+    },
+    async front() {
+      const answer = await ask('front');
+      return answer !== undefined && /^\d+$/.test(answer) ? Number(answer) : undefined;
     },
     stop() {
       stopped = true;

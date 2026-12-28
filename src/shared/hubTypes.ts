@@ -53,8 +53,6 @@ export interface HubFeatures {
   trayStyles: boolean;
   /** A launcher for one service in the system's app list. */
   launchers: boolean;
-  /** Connected Apps, which needs a way for other programs to reach Loft. */
-  connectedApps: boolean;
 }
 
 export interface HubGlobals {

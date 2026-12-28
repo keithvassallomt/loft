@@ -15,7 +15,7 @@ const base = (config: LoftConfig) => ({
   trayBackend: 'auto' as const,
   autostartBlocked: false,
   autostartFix: 'native' as const,
-  features: { trayStyles: true, launchers: true, connectedApps: true },
+  features: { trayStyles: true, launchers: true },
   iconEpoch: 0,
   connectedApps: { enabled: false, apps: [], pairing: null, pairingEnded: null },
 });
@@ -110,8 +110,8 @@ describe('buildHubState', () => {
   });
 
   it('tells the settings page what this system has, and nothing more about it', () => {
-    const features = { trayStyles: false, launchers: false, connectedApps: false, windowButtons: true };
+    const features = { trayStyles: false, launchers: false, windowButtons: true };
     expect(buildHubState({ ...base({ services: {} }), features }).globals.features)
-      .toEqual({ trayStyles: false, launchers: false, connectedApps: false });
+      .toEqual({ trayStyles: false, launchers: false });
   });
 });

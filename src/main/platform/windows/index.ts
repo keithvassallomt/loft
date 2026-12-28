@@ -1,9 +1,11 @@
-import { app, Notification } from 'electron';
+import { app, BrowserWindow, Notification } from 'electron';
 import { createNotifications } from '../../notifications';
 import { createScreenPicker } from '../../screenPicker';
 import type { Platform } from '../types';
 import { createAutostart, createStoreAutostart } from './autostart';
+import { createFront } from './front';
 import { createHelper } from './helper';
+import { startMessagingPipe } from './messagingPipe';
 import { createToasts, type Toasts } from './toasts';
 import { startTray } from './tray';
 
@@ -18,7 +20,7 @@ import { startTray } from './tray';
 const LOFT = { appId: 'chat.loft.Loft', clickId: '{1EACF1C9-689E-453D-9B5D-17EF40A9B612}' };
 const LOFT_DEV = { appId: 'chat.loft.Loft.dev', clickId: '{FA09F9BE-6DAD-4FBB-AD2A-AAE171099044}' };
 
-/** Windows 11. Connected Apps are still to come (backlog.md). */
+/** Windows 11. */
 export function createWindowsPlatform(): Platform {
   // Both have to be set before the first window opens, which this is.
   const me = app.isPackaged ? LOFT : LOFT_DEV;
@@ -28,18 +30,21 @@ export function createWindowsPlatform(): Platform {
 
   const helper = createHelper();
   const autostart = process.windowsStore ? createStoreAutostart(helper) : createAutostart(app);
+  const bringToFront = createFront({
+    windows: () => BrowserWindow.getAllWindows(),
+    front: () => helper.front(),
+    wait: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
+  });
   let toasts: Toasts | undefined;
 
   return {
     features: {
-      windowButtons: true, placesWindows: true, trayStyles: false, launchers: false, connectedApps: false,
+      windowButtons: true, placesWindows: true, trayStyles: false, launchers: false,
     },
 
-    // Nothing to add to what Electron does. Windows leaves a hidden window out of the taskbar
-    // and Alt+Tab by itself, and every way of opening Loft (a click on its icon, starting it
-    // again) also gives it the right to come to the front.
+    // Windows leaves a hidden window out of the taskbar and Alt+Tab by itself.
     windows: {
-      focus: () => {},
+      focus: (title) => { void bringToFront(title); },
       hide: () => {},
       setOpen: () => {},
       onForgotten: () => {},
@@ -80,9 +85,15 @@ export function createWindowsPlatform(): Platform {
     // Chromium follows the Windows setting by itself, while Loft runs too.
     watchTheme: () => ({ stop: () => {} }),
 
-    // Connected Apps will answer here. A click on an old notification is the same kind of
-    // thing: a request from outside, which may be what started Loft.
-    async startRemoteControl(deps) {
+    // Connected Apps, and clicks on old notifications: requests from outside, which may be what
+    // started Loft. The services have no objects of their own here, as only the Linux desktops'
+    // panels use those.
+    async startRemoteControl(deps, messaging) {
+      try {
+        await startMessagingPipe(messaging);
+      } catch (err) {
+        console.error('Connected Apps will not work, as Loft could not open its pipe:', err);
+      }
       toasts?.onOldClick(deps.show);
       return { exportInstance: () => {}, unexportInstance: () => {}, announceMessagingEnabled: () => {} };
     },

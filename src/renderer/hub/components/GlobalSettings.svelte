@@ -29,9 +29,7 @@
   <span>Developer mode <em>Shift+right-click a service to open the Chromium developer menu (inspect element, DevTools).</em></span>
 </label>
 
-{#if g.features.connectedApps}
-  <ConnectedApps apps={g.connectedApps} />
-{/if}
+<ConnectedApps apps={g.connectedApps} />
 
 <style>
   h2 { margin: 8px 0 16px; }

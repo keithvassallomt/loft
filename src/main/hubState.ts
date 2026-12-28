@@ -62,7 +62,6 @@ export function buildHubState(deps: HubStateDeps): HubState {
       features: {
         trayStyles: deps.features.trayStyles,
         launchers: deps.features.launchers,
-        connectedApps: deps.features.connectedApps,
       },
       trayBackend: deps.trayBackend,
       autostartBlocked: deps.autostartBlocked,

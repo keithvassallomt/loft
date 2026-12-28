@@ -9,8 +9,8 @@ beforeEach(() => {
   (window as unknown as { loftHub: unknown }).loftHub = { setGlobal: vi.fn(), setServiceSetting: vi.fn() };
 });
 
-const linux: HubFeatures = { trayStyles: true, launchers: true, connectedApps: true };
-const windows: HubFeatures = { trayStyles: false, launchers: false, connectedApps: false };
+const linux: HubFeatures = { trayStyles: true, launchers: true };
+const windows: HubFeatures = { trayStyles: false, launchers: false };
 
 function state(features: HubFeatures, globals: Partial<HubGlobals> = {}): HubState {
   const slack = {
@@ -38,10 +38,10 @@ describe('the settings page shows only what the system has', () => {
     expect(screen.getByText('Create a desktop launcher')).toBeTruthy();
   });
 
-  it('no tray style, launcher or Connected Apps on Windows', () => {
+  it('no tray style or launcher on Windows', () => {
     render(GlobalSettings, { state: state(windows) });
     expect(screen.queryByText(/Tray backend/)).toBeNull();
-    expect(screen.queryByText(/Connected Apps/i)).toBeNull();
+    expect(screen.getByText(/Connected Apps/i)).toBeTruthy();
     expect(screen.getByText(/Developer mode/)).toBeTruthy();
     detail(state(windows));
     expect(screen.queryByText('Create a desktop launcher')).toBeNull();

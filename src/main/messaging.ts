@@ -2,9 +2,11 @@ import type { ConnectedApps } from './connectedApps';
 import type { ServiceInstance } from './instances';
 
 /**
- * What the `chat.loft.Messaging` D-Bus interface does, minus D-Bus and minus the pages.
+ * What Connected Apps can ask for, minus the way in (D-Bus on Linux, a named pipe on Windows)
+ * and minus the pages.
  *
- * The contract, and the reasons behind it, are in docs/ari-messaging-reply.md. One rule sits
+ * The contract is in docs/connected-apps.md, and the reasons behind it in
+ * docs/ari-messaging-reply.md. One rule sits
  * above the rest: a message sent to the wrong person cannot be taken back, so every doubtful
  * case ends with nothing sent and an error saying so. Each error is therefore a promise about
  * what Loft did, not only a description of what went wrong.
@@ -18,6 +20,19 @@ export class MessagingError extends Error {
     super(message);
     this.name = 'MessagingError';
   }
+}
+
+/** Raised when a call changes meaning. */
+export const MESSAGING_VERSION = 1;
+
+/**
+ * What a caller is told about something a call threw: always one of the agreed names. Anything
+ * unplanned goes to the log instead, as it could hold our file paths.
+ */
+export function publicError(err: unknown): { name: string; message: string } {
+  if (err instanceof MessagingError) return { name: `chat.loft.Error.${err.code}`, message: err.message };
+  console.error('Messaging: call failed:', err);
+  return { name: 'chat.loft.Error.Failed', message: 'Something went wrong in Loft.' };
 }
 
 export type Capability = 'find' | 'compose' | 'send';

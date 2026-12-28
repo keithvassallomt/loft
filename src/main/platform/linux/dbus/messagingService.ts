@@ -1,23 +1,15 @@
 import * as dbus from 'dbus-next';
-import { MessagingError, type Messaging } from '../../../messaging';
+import { MESSAGING_VERSION, publicError, type Messaging } from '../../../messaging';
 
 const { Interface, ACCESS_READ } = dbus.interface;
 const { DBusError, Variant } = dbus;
 
 export const MESSAGING_IFACE = 'chat.loft.Messaging';
-const ERROR_PREFIX = 'chat.loft.Error.';
-/** Raised when a member changes meaning. */
-const VERSION = 1;
 
-/**
- * Turn whatever a call threw into one of the agreed error names. dbus-next answers any other
- * exception with its stack trace, which would hand another program our file paths and give it
- * a name the contract does not list.
- */
+/** dbus-next answers any other exception with its stack trace. */
 export function toDbusError(err: unknown): InstanceType<typeof DBusError> {
-  if (err instanceof MessagingError) return new DBusError(ERROR_PREFIX + err.code, err.message);
-  console.error('Messaging: call failed:', err);
-  return new DBusError(`${ERROR_PREFIX}Failed`, 'Something went wrong in Loft.');
+  const { name, message } = publicError(err);
+  return new DBusError(name, message);
 }
 
 async function answer<T>(work: () => T | Promise<T>): Promise<T> {
@@ -37,7 +29,7 @@ async function answer<T>(work: () => T | Promise<T>): Promise<T> {
 export class LoftMessagingObject extends Interface {
   constructor(private messaging: Messaging) { super(MESSAGING_IFACE); }
 
-  get Version(): number { return VERSION; }
+  get Version(): number { return MESSAGING_VERSION; }
   get Enabled(): boolean { return this.messaging.isEnabled(); }
 
   Pair(code: string, app: string): Promise<string> {

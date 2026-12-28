@@ -140,7 +140,7 @@ The app then appears in the same place, where you can remove it at any time.
 > [!WARNING]
 > Some services restrict automated messaging. WhatsApp's terms prohibit it, and it can restrict or ban accounts.
 
-If you are writing an app, [docs/connected-apps.md](docs/connected-apps.md) describes the D-Bus interface, its errors and what each service can do.
+If you are writing an app, [docs/connected-apps.md](docs/connected-apps.md) describes the interface, its errors and what each service can do.
 
 ## How It Works
 
