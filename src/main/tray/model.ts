@@ -1,4 +1,4 @@
-import type { MenuModel } from './types';
+import type { MenuModel, Tray, TrayDeps } from './types';
 import { type OverlayKind, overlayFor } from './overlay';
 
 /** Per-service state the tray tracks. */
@@ -122,4 +122,27 @@ export class TrayModel {
   private changed(): void {
     this.onChange?.();
   }
+}
+
+/** A model holding the services Loft starts with. */
+export function seedTrayModel(deps: Pick<TrayDeps, 'configuredServices' | 'globalDnd'>): TrayModel {
+  const model = new TrayModel();
+  model.setGlobalDnd(deps.globalDnd);
+  for (const s of deps.configuredServices) model.addService({ ...s, badge: 0 });
+  return model;
+}
+
+/** What the rest of Loft pushes changes through. The same for every tray: each one draws
+ *  itself from `model.onChange`. */
+export function trayHandle(model: TrayModel): Tray {
+  return {
+    addService: (seed) => model.addService({ ...seed, badge: 0, visible: false, running: false }),
+    setBadge: (id, n) => model.setBadge(id, n),
+    setRunning: (id, running) => model.setRunning(id, running),
+    setVisible: (id, visible) => model.setVisible(id, visible),
+    setDnd: (id, enabled) => model.setDnd(id, enabled),
+    setGlobalDnd: (enabled) => model.setGlobalDnd(enabled),
+    setDisplayName: (id, name) => model.setDisplayName(id, name),
+    removeService: (id) => model.removeService(id),
+  };
 }

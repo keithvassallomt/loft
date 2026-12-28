@@ -45,6 +45,11 @@ export function createLinuxPlatform(): Platform {
   }
 
   return {
+    // Close is hide, and the desktop's own keys and gestures do the rest.
+    features: {
+      windowButtons: false, placesWindows: false, trayStyles: true, launchers: true, connectedApps: true,
+    },
+
     // Whichever WM integration is active (GNOME helper xor KWin xor nothing). Only one is
     // ever set; both are optional-chained + never-throw.
     windows: {

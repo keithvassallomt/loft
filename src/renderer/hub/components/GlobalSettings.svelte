@@ -7,14 +7,16 @@
 
 <h2>Settings</h2>
 
-<label class="field">
-  <span>Tray backend <em>(applies on restart)</em></span>
-  <select value={g.trayBackend} onchange={(e) => window.loftHub.setGlobal({ trayBackend: e.currentTarget.value as TrayBackend })}>
-    <option value="auto">Auto (recommended)</option>
-    <option value="gnome-panel">GNOME Panel</option>
-    <option value="sni">System Tray (SNI)</option>
-  </select>
-</label>
+{#if g.features.trayStyles}
+  <label class="field">
+    <span>Tray backend <em>(applies on restart)</em></span>
+    <select value={g.trayBackend} onchange={(e) => window.loftHub.setGlobal({ trayBackend: e.currentTarget.value as TrayBackend })}>
+      <option value="auto">Auto (recommended)</option>
+      <option value="gnome-panel">GNOME Panel</option>
+      <option value="sni">System Tray (SNI)</option>
+    </select>
+  </label>
+{/if}
 
 <!-- No "Start at login" toggle: autostart is derived from each service's "Open on
      startup". The autostartBlocked warning deliberately lives next to that checkbox
@@ -27,7 +29,9 @@
   <span>Developer mode <em>Shift+right-click a service to open the Chromium developer menu (inspect element, DevTools).</em></span>
 </label>
 
-<ConnectedApps apps={g.connectedApps} />
+{#if g.features.connectedApps}
+  <ConnectedApps apps={g.connectedApps} />
+{/if}
 
 <style>
   h2 { margin: 8px 0 16px; }

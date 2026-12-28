@@ -2,9 +2,11 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, openSync
 import { dirname, basename, join } from 'node:path';
 import type { AutoOpen, TrayBackend } from '../shared/hubTypes';
 import { configHome } from './paths';
+import { basics } from './platform';
 import { clampZoom } from './zoom';
 import { services as gridServices, RATIO_MIN, RATIO_MAX, type GridNode } from './gridTree';
 import { sanitizeBubbles, type Bubble } from './bubbles';
+import { kindOfInstanceId } from './instances';
 import { sanitizeConnectedApps, type ConnectedAppsConfig } from './connectedApps';
 
 /** A window's position and size. The Loft window uses this; zoom is per service. */
@@ -13,6 +15,8 @@ export interface Bounds {
   y?: number;
   width: number;
   height: number;
+  /** Absent means no. The rest is then the size it goes back to. */
+  maximized?: boolean;
 }
 
 export interface WindowState extends Bounds {
@@ -79,6 +83,11 @@ export interface LoftConfig {
    * but kept its data would be asked to undo that at every single launch.
    */
   adoptDeclined?: boolean;
+  /**
+   * Accounts removed together with their login data, whose folders go at the next start (see
+   * deleteRemovedPartitions). Dropped from the list when the account is added again.
+   */
+  deletePartitions?: string[];
   /** Which other programs may find chats and send messages. Absent means off, none paired. */
   connectedApps?: ConnectedAppsConfig;
 }
@@ -124,6 +133,7 @@ export function sanitizeBounds(v: unknown): Bounds | undefined {
   const out: Bounds = { width: b.width, height: b.height };
   if (isFiniteNumber(b.x)) out.x = b.x;
   if (isFiniteNumber(b.y)) out.y = b.y;
+  if (b.maximized === true) out.maximized = true;
   return out;
 }
 
@@ -273,6 +283,12 @@ export function parseConfigValue(parsed: Partial<LoftConfig>): LoftConfig {
   if (parsed.globalDnd === true) base.globalDnd = true;
   if (parsed.debug === true) base.debug = true;
   if (parsed.adoptDeclined === true) base.adoptDeclined = true;
+  // Names of folders to delete, so only ones Loft could have made, and never one in use.
+  if (Array.isArray(parsed.deletePartitions)) {
+    const ids = parsed.deletePartitions.filter((id): id is string =>
+      typeof id === 'string' && kindOfInstanceId(id) !== undefined && services[id] === undefined);
+    if (ids.length) base.deletePartitions = [...new Set(ids)];
+  }
   if (trayBackend) base.trayBackend = trayBackend;
   if (isFiniteNumber(parsed.configVersion)) base.configVersion = parsed.configVersion;
   const w = sanitizeBounds(parsed.window);
@@ -447,6 +463,45 @@ function syncDir(dir: string): void {
   }
 }
 
+/** Did this fail only because another program has the file open right now? */
+export function isFileBusy(err: unknown, busyCodes: readonly string[] = basics.fileBusyCodes): boolean {
+  return busyCodes.includes((err as NodeJS.ErrnoException)?.code ?? '');
+}
+
+/** Waits between tries, in milliseconds. Short: this holds up everything else in Loft. */
+const RENAME_WAITS = [10, 20, 40, 80, 150];
+
+/**
+ * Put `from` in the place of `to`, trying again while another program has the file open.
+ *
+ * Windows refuses to replace an open file, and a virus scanner opens every file that has just
+ * been written. The scan is over in milliseconds, so a refused save is worth a few more tries.
+ */
+export function renameWhenFree(
+  from: string,
+  to: string,
+  opts: {
+    busyCodes?: readonly string[];
+    rename?: (from: string, to: string) => void;
+    wait?: (ms: number) => void;
+  } = {},
+): void {
+  const { busyCodes, rename = renameSync, wait = sleepSync } = opts;
+  for (const ms of RENAME_WAITS) {
+    try {
+      return rename(from, to);
+    } catch (err) {
+      if (!isFileBusy(err, busyCodes)) throw err;
+      wait(ms);
+    }
+  }
+  rename(from, to);
+}
+
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
 /**
  * Write the config ATOMICALLY: a full copy into a temp file in the same directory, flushed
  * and closed, then rename()d over the destination.
@@ -481,7 +536,7 @@ export function saveConfig(path: string, cfg: LoftConfig): void {
     fsyncSync(fd);
     closeSync(fd);
     fd = undefined;
-    renameSync(tmp, path);
+    renameWhenFree(tmp, path);
   } catch (err) {
     if (fd !== undefined) { try { closeSync(fd); } catch { /* ignore */ } }
     try { unlinkSync(tmp); } catch { /* never created, or already gone */ }

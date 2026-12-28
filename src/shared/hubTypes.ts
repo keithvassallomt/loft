@@ -45,9 +45,20 @@ export interface HubKind {
  * (autostartFixFor), because only main knows whether this is a Flatpak and which desktop it
  * is running on; the wording lives in the renderer with the rest of the UI copy.
  */
-export type AutostartFix = 'gnome' | 'flatpak' | 'native';
+export type AutostartFix = 'gnome' | 'flatpak' | 'native' | 'windows';
+
+/** Settings that exist only on some systems. False means: leave it out. */
+export interface HubFeatures {
+  /** A choice between tray styles. */
+  trayStyles: boolean;
+  /** A launcher for one service in the system's app list. */
+  launchers: boolean;
+  /** Connected Apps, which needs a way for other programs to reach Loft. */
+  connectedApps: boolean;
+}
 
 export interface HubGlobals {
+  features: HubFeatures;
   trayBackend: TrayBackend;
   autostartBlocked: boolean;
   /** Only meaningful while autostartBlocked is true. */

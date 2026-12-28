@@ -42,6 +42,11 @@ describe('findAdoptable', () => {
     expect(findAdoptable(cfg, env).map((c) => c.id)).toEqual(['slack']);
   });
 
+  it('does not offer back a login the user asked to delete', () => {
+    const env = profile(['whatsapp', 'slack']);
+    expect(findAdoptable({ services: {}, deletePartitions: ['whatsapp'] }, env).map((c) => c.id)).toEqual(['slack']);
+  });
+
   it('names later accounts of a kind the way the rail would', () => {
     const env = profile(['whatsapp-2']);
     const [c] = findAdoptable(empty, env);

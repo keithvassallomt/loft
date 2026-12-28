@@ -6,6 +6,7 @@ import { computeLayout, RAIL_WIDTH, type Rect } from './layout';
 import { formatWindowTitle } from './serviceTitle';
 import { createServiceView, type ServiceView } from './serviceView';
 import type { ServiceHost } from './serviceHost';
+import { openingBounds, placeWindow, watchSize, windowButtons, type WindowPlace } from './windowPlacement';
 import { buildRailModel, buildRailState, nextActiveId, type RailItem, type ServiceProblem } from './railModel';
 import { computeGridLayout, type GridViewState } from './gridLayout';
 import {
@@ -96,6 +97,7 @@ export interface LoftWindowDeps {
   services(): ServiceInstance[];
   /** Never true unless the app is really quitting — close-to-tray depends on it. */
   onQuit(): boolean;
+  place: WindowPlace;
   /** Called after bounds/zoom land in the in-memory config, so main can flush them to disk
    *  while the app is alive. The session-end signal handler cannot write anything (see
    *  shutdown.ts), so this is the only thing that gets them saved. */
@@ -165,15 +167,13 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
   const saved = deps.cfg.window;
 
   const window = new BrowserWindow({
-    width: saved?.width ?? 1100,
-    height: saved?.height ?? 800,
-    x: saved?.x,
-    y: saved?.y,
+    ...openingBounds(saved, deps.place.workAreas()),
     frame: false,
     show: false,
     title: LOFT_WINDOW_KEY,
     icon: deps.iconPath,
   });
+  const placement = placeWindow(window, saved, deps.place);
 
   const views = new Map<string, ServiceView>();
   const hosts = new Map<string, ServiceHost>();
@@ -280,7 +280,11 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
       kindOf: (id) => kindOf(id, deps.cfg),
     }));
 
+  const buttons = windowButtons(window, deps.place,
+    (state) => safeSend(titlebar, 'titlebar:set-window-buttons', state));
+
   const refreshTitlebar = (): void => {
+    buttons.push();
     // Whether the pin button is live, and for which service. In the grid this is the focused
     // cell — the same notion of "current service" the grid already uses for zoom, rather than
     // a second one invented for this control.
@@ -576,20 +580,19 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
   // (see relayout's own comment). Still ahead of the `persist` resize binding below, so
   // the handler order is unchanged: lay out first, then record the new size.
   relayout();
-  window.on('resize', relayout);
+  watchSize(window, deps.place, relayout);
 
   const showManager = (): void => select(undefined);
   const showGrid = (): void => select(GRID_ID);
 
   // --- lifecycle --------------------------------------------------------------
   window.on('close', (e) => {
-    if (!deps.onQuit()) { e.preventDefault(); window.hide(); }
+    if (!deps.onQuit()) { e.preventDefault(); placement.putAway(); }
   });
 
   const persist = (): void => {
-    const [w, h] = window.getSize();
-    const [x, y] = window.getPosition();
-    deps.cfg.window = { x, y, width: w, height: h };
+    const bounds = placement.bounds();
+    if (bounds) deps.cfg.window = bounds;
     // Per-service zoom belongs to the service, not this window — an attached service
     // keeps its own factor across attach/detach.
     for (const [id, sv] of views) {
@@ -617,13 +620,13 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
         show: () => { select(id); api.open(); },
         // Spec §6b: the only way to make an attached service not-visible is to hide its
         // host — and that hides every other attached service too. Documented wart.
-        hide: () => window.hide(),
+        hide: () => placement.putAway(),
         // On screen means the window is up AND this service has the content rect. The grid
         // is the case where that is not one service: every cell is on screen at once, so
         // "which services does the selection put on screen" is a rule of its own, and it is
         // isActiveSelection's — shared with the notification gate's `active` axis rather
         // than restated here, because the two must never be able to disagree.
-        isVisible: () => window.isVisible() && isActiveSelection(active, deps.cfg.grid ?? null, id),
+        isVisible: () => placement.onScreen() && isActiveSelection(active, deps.cfg.grid ?? null, id),
         setZoom: (d) => { sv.setZoom(d); persist(); },
         setBadge: (c) => api.setBadge(id, c),
         pushDnd: (v) => sv.pushDnd(v),
@@ -653,8 +656,8 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
 
   const api: LoftWindow = {
     window,
-    open: () => { window.show(); window.focus(); deps.onOpen?.(); },
-    hide: () => window.hide(),
+    open: () => { placement.reveal(); deps.onOpen?.(); },
+    hide: () => placement.putAway(),
 
     attach: (def, view) => {
       const existing = views.get(def.id);

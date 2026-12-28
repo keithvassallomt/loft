@@ -43,9 +43,20 @@ describe('platform boundary', () => {
   it('choosing a system loads only its basics, not its folder', () => {
     // A plain import here would load the D-Bus library on every system.
     const top = [...code(join(platformDir, 'index.ts')).matchAll(/^import (?!type).*from '([^']+)'/gm)].map((m) => m[1]);
-    expect(top).toEqual(['./linux/basics']);
-    const own = imports(join(platformDir, 'linux', 'basics.ts')).filter((i) => !i.startsWith('node:'));
-    expect(own).toEqual(['../types']);
+    expect(top).toEqual(['./linux/basics', './windows/basics']);
+    for (const system of ['linux', 'windows']) {
+      const own = imports(join(platformDir, system, 'basics.ts')).filter((i) => !i.startsWith('node:'));
+      expect(own).toEqual(['../types']);
+    }
+  });
+
+  it('one system never uses another, and only Linux uses D-Bus', () => {
+    for (const [system, foreign] of [
+      ['linux', /\/windows\//], ['windows', /\/linux\/|^dbus-next$/],
+    ] as const) {
+      const bad = sources(join(platformDir, system)).filter((f) => imports(f).some((i) => foreign.test(i)));
+      expect(bad.map(name)).toEqual([]);
+    }
   });
 
   it('only assets.ts knows where the bundled files are', () => {

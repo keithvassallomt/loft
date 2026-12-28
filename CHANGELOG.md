@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Removing a service along with its login data now signs it out straight away.** Loft used to delete the files while it still had them open. If you added the service again without restarting Loft, you were still signed in with the old login, and if you signed in afresh, that new login was gone the next time Loft started. Loft now signs the service out as you remove it, and deletes its files the next time it starts.
+
 ## [1.2.0] - 2026-12-27
 
 ### Added

@@ -75,7 +75,7 @@ export async function createNotifications(
     // no longer rejects when org.freedesktop.Notifications is merely absent, because at login
     // it routinely is for a second or two and treating that as final silently killed
     // notifications for the whole session (see createNotificationServer).
-    console.error('Failed to open the session bus; notifications disabled:', err);
+    console.error('No notifications: the system could not be reached:', err);
   }
 
   // Clicking a banner older than this does nothing rather than routing — the same trade the

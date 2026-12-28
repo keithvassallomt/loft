@@ -6,7 +6,7 @@
   <img class="logo" src="loft://icon/loft" alt="" />
   <h2>Loft</h2>
   <p class="ver">Version {version}</p>
-  <p>Desktop integration for messaging apps on Linux.</p>
+  <p>Desktop integration for messaging apps.</p>
   <p><a href="https://github.com/keithvassallomt/loft" target="_blank" rel="noreferrer">github.com/keithvassallomt/loft</a></p>
   <p class="lic">GPL-3.0-or-later</p>
 </section>

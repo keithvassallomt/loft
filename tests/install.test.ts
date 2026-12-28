@@ -2,7 +2,9 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addInstance, adoptInstance, removeInstance, removePartitionData } from '../src/main/install';
+import {
+  addInstance, adoptInstance, deleteRemovedPartitions, removeInstance, removePartitionData,
+} from '../src/main/install';
 import { getKind } from '../src/main/registry';
 import { resolveInstance } from '../src/main/instances';
 import { removeServiceLauncher } from '../src/main/platform/linux/desktop';
@@ -78,7 +80,9 @@ describe('install', () => {
     expect(cfg.services['whatsapp-2']).toBeUndefined();
     expect(existsSync(join(apps, 'loft-whatsapp-2.desktop'))).toBe(false);
     expect(existsSync(join(icons, 'whatsapp-2.png'))).toBe(false);
-    expect(existsSync(part)).toBe(false);
+    // Chromium still has the session open, so the folder waits for the next start.
+    expect(existsSync(part)).toBe(true);
+    expect(cfg.deletePartitions).toEqual(['whatsapp-2']);
   });
 
   it('keeps the partition when the user does not ask to delete login data', () => {
@@ -89,6 +93,45 @@ describe('install', () => {
     mkdirSync(part, { recursive: true });
     removeInstance(resolveInstance('whatsapp', cfg)!, cfg, false, (i) => removeServiceLauncher(i, env), env);
     expect(existsSync(part)).toBe(true);
+    expect(cfg.deletePartitions).toBeUndefined();
+  });
+});
+
+describe('login data of removed accounts', () => {
+  const profile = (...ids: string[]) => {
+    const data = tmp();
+    const dirs = ids.map((id) => join(data, 'loft', 'Partitions', id));
+    for (const d of dirs) mkdirSync(d, { recursive: true });
+    return { env: { XDG_DATA_HOME: data } as NodeJS.ProcessEnv, dirs };
+  };
+
+  it('is deleted at the next start, and nothing else is', () => {
+    const { env, dirs: [removed, kept] } = profile('whatsapp-2', 'whatsapp');
+    const cfg: LoftConfig = { services: { whatsapp: {} }, deletePartitions: ['whatsapp-2'] };
+    expect(deleteRemovedPartitions(cfg, true, env)).toBe(true);
+    expect(existsSync(removed)).toBe(false);
+    expect(existsSync(kept)).toBe(true);
+    expect(cfg).toEqual({ services: { whatsapp: {} } });
+  });
+
+  it('is kept when the account was added again before then', () => {
+    const cfg: LoftConfig = { services: {}, deletePartitions: ['whatsapp', 'slack'] };
+    expect(addInstance(wa, cfg, { iconSourceDir: tmp() }).id).toBe('whatsapp');
+    expect(cfg.deletePartitions).toEqual(['slack']);
+    adoptInstance('slack', getKind('slack')!, cfg, { iconSourceDir: tmp() });
+    expect(cfg.deletePartitions).toBeUndefined();
+  });
+
+  it('is never deleted on the word of a backup, which may be older than a new login', () => {
+    const { env, dirs: [dir] } = profile('whatsapp');
+    const cfg: LoftConfig = { services: {}, deletePartitions: ['whatsapp'] };
+    expect(deleteRemovedPartitions(cfg, false, env)).toBe(true);
+    expect(existsSync(dir)).toBe(true);
+    expect(cfg.deletePartitions).toBeUndefined();
+  });
+
+  it('changes nothing when there is nothing to delete', () => {
+    expect(deleteRemovedPartitions({ services: {} }, true, profile().env)).toBe(false);
   });
 });
 

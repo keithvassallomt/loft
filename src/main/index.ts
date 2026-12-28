@@ -1,4 +1,4 @@
-import { app, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, session } from 'electron';
+import { app, type BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, screen, session } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { existsSync, mkdirSync, writeFileSync, rmSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -11,6 +11,7 @@ import { createServiceWindow, ServiceWindow } from './serviceWindow';
 import { createLoftWindow, LOFT_WINDOW_KEY, type LoftWindow } from './loftWindow';
 import type { ServiceHost } from './serviceHost';
 import type { ServiceView } from './serviceView';
+import { watchOnScreen, type WindowPlace } from './windowPlacement';
 import { clearServiceCaches } from './recovery';
 import type { Tray, TrayDeps, TrayServiceSeed } from './tray/types';
 import type { Notifications } from './notifications';
@@ -23,7 +24,7 @@ import { createMessagingDriver } from './messagingDriver';
 import { REPLY_CHANNEL, type PageReply } from '../shared/messagingWire';
 import { buildHubState } from './hubState';
 import { registerHubIpc } from './hubIpc';
-import { addInstance, adoptInstance, removeInstance } from './install';
+import { addInstance, adoptInstance, deleteRemovedPartitions, removeInstance } from './install';
 import { findAdoptable, serverUrlFromCookieHosts, type AdoptCandidate } from './adopt';
 import { wantsAutostart } from './autostart';
 import { reconcileServiceLaunchers } from './launchers';
@@ -145,6 +146,14 @@ const variantIndex = scanVariants(iconSourceDir);
 // window focus, launchers (see platform/types.ts). Nothing below checks the system itself.
 const platform = createPlatform();
 
+/** What every Loft window is built with. The screens are asked for each time: they come and go. */
+const windowPlace: WindowPlace = {
+  buttons: platform.features.windowButtons,
+  workAreas: () => (platform.features.placesWindows
+    ? [screen.getPrimaryDisplay(), ...screen.getAllDisplays()].map((d) => d.workArea)
+    : []),
+};
+
 /**
  * The best existing icon file for a service, for consumers that need a real path
  * (notifications). Falls back through the deployed instance icon, its variant, and the
@@ -233,6 +242,12 @@ if (gridPruned !== gridBefore) {
   // same prune, so an unwritable config must not take startup down with it.
   try { configStore.save(); }
   catch (err) { console.error('Failed to persist pruned grid:', err); }
+}
+
+// Here because no session may be open yet (see deleteRemovedPartitions).
+if (configStore.writable && deleteRemovedPartitions(config, configStore.status === 'loaded')) {
+  try { configStore.save(); }
+  catch (err) { console.error('Failed to save after deleting login data:', err); }
 }
 
 /**
@@ -419,6 +434,7 @@ function hubState(): HubState {
     trayBackend: config.trayBackend ?? 'auto',
     autostartBlocked: wantsAutostart(config.services) && !platform.autostart.isEnabled(),
     autostartFix: platform.autostart.fix(),
+    features: platform.features,
     iconEpoch,
     connectedApps: connectedApps.state(),
   });
@@ -480,18 +496,17 @@ function openService(def: ServiceInstance, minimized: boolean, view?: ServiceVie
   const sw = createServiceWindow(def, config, {
     minimized,
     onQuit: () => quitting,
+    place: windowPlace,
     view,
     onPersisted: () => boundsFlush.schedule(),
   });
   // Keep the tray's visibility state in sync with the window (drives Show/Hide label).
-  sw.window.on('show', () => tray?.setVisible(def.id, true));
-  sw.window.on('hide', () => tray?.setVisible(def.id, false));
+  watchOnScreen(sw.window, windowPlace, (on) => tray?.setVisible(def.id, on));
   // Notification gate: focus/visibility feed shouldNotify()/pushHidden(); a
   // fresh (re)load re-registers the service so the view gets current DND/hidden.
   sw.window.on('focus', () => notifications?.setFocused(def.id, true));
   sw.window.on('blur', () => notifications?.setFocused(def.id, false));
-  sw.window.on('show', () => notifications?.setVisible(def.id, true));
-  sw.window.on('hide', () => notifications?.setVisible(def.id, false));
+  watchOnScreen(sw.window, windowPlace, (on) => notifications?.setVisible(def.id, on));
   sw.setOnLoad(() => notifications?.registerService(def.id));
   windows.set(def.id, sw);
   // A moved view keeps its scraped count (no reload), but a fresh window title starts at the
@@ -1065,6 +1080,17 @@ if (isPrimaryInstance) {
     if (isLoftChrome(e.sender.id)) { loft!.hide(); return; }
     findBySenderId(e.sender.id)?.hide();
   });
+  // Only on systems where the title bar has these two buttons (PlatformFeatures.windowButtons).
+  const windowOfTitlebar = (senderId: number): BrowserWindow | undefined => {
+    if (isLoftChrome(senderId)) return loft!.window;
+    const id = findBySenderId(senderId)?.def.id;
+    return id ? windows.get(id)?.window : undefined;
+  };
+  ipcMain.on('titlebar:minimize', (e) => windowOfTitlebar(e.sender.id)?.minimize());
+  ipcMain.on('titlebar:toggle-maximize', (e) => {
+    const window = windowOfTitlebar(e.sender.id);
+    if (window?.isMaximized()) window.unmaximize(); else window?.maximize();
+  });
   ipcMain.on('titlebar:reload', (e) => titlebarTarget(e.sender.id)?.reload());
   // The ＋ is only rendered while the titlebar's context is the grid, so no sender check
   // beyond that: the per-service windows' titlebars never show the button.
@@ -1543,6 +1569,11 @@ if (isPrimaryInstance) {
       if (config.bubbles.length === 0) delete config.bubbles;
       removeInstance(inst, config, deleteData, platform.launchers.remove);
       configStore.save();
+      if (deleteData) {
+        // Signs the account out now; its folder goes at the next start.
+        session.fromPartition(`persist:${id}`).clearData()
+          .catch((err) => console.error(`Failed to clear ${id}'s login data:`, err));
+      }
       remoteControl?.unexportInstance(inst);
       tray?.removeService(id);
       reconcileAutostart();
@@ -2214,6 +2245,7 @@ if (isPrimaryInstance) {
       cfg: config,
       services: () => listServices(), // read fresh each refresh — the set changes at runtime
       onQuit: () => quitting,
+      place: windowPlace,
       onPersisted: () => boundsFlush.schedule(),
       badge: (id) => currentBadge.get(id) ?? 0,
       problem: serviceProblem,
@@ -2280,18 +2312,15 @@ if (isPrimaryInstance) {
     // which is what syncActiveTab exists for.
     loft.window.on('focus', () => { for (const id of loft!.ids()) notifications?.setFocused(id, true); });
     loft.window.on('blur', () => { for (const id of loft!.ids()) notifications?.setFocused(id, false); });
-    loft.window.on('show', () => {
+    watchOnScreen(loft.window, windowPlace, (on) => {
       for (const id of loft!.ids()) {
         // One definition of "on screen" for both consumers (see syncActiveTab): the window
         // being up is necessary but not sufficient — the service also has to hold the
         // content rect, which with the grid selected is true of every cell at once.
-        const onScreen = loft!.hostOf(id)?.isVisible() ?? false;
+        const onScreen = on && (loft!.hostOf(id)?.isVisible() ?? false);
         notifications?.setVisible(id, onScreen);
         tray?.setVisible(id, onScreen);
       }
-    });
-    loft.window.on('hide', () => {
-      for (const id of loft!.ids()) { notifications?.setVisible(id, false); tray?.setVisible(id, false); }
     });
 
     const args = parseArgs(process.argv);

@@ -15,6 +15,7 @@ const base = (config: LoftConfig) => ({
   trayBackend: 'auto' as const,
   autostartBlocked: false,
   autostartFix: 'native' as const,
+  features: { trayStyles: true, launchers: true, connectedApps: true },
   iconEpoch: 0,
   connectedApps: { enabled: false, apps: [], pairing: null, pairingEnded: null },
 });
@@ -75,7 +76,7 @@ describe('buildHubState', () => {
     const tg = s.services.find((x) => x.id === 'telegram')!;
     expect(tg).toMatchObject({ running: true, visible: true, dnd: true, autoOpen: 'login', customUrl: 'https://t' });
     expect(s.services.find((x) => x.id === 'slack')!.autoOpen).toBe('launch');
-    expect(s.globals).toEqual({ trayBackend: 'sni', autostartBlocked: true, autostartFix: 'native', debug: false, iconEpoch: 0, connectedApps: base(config).connectedApps });
+    expect(s.globals).toEqual({ features: base(config).features, trayBackend: 'sni', autostartBlocked: true, autostartFix: 'native', debug: false, iconEpoch: 0, connectedApps: base(config).connectedApps });
   });
 
   it('reports launcher as configured (absent means off)', () => {
@@ -94,11 +95,7 @@ describe('buildHubState', () => {
   });
 
   it('surfaces autostartBlocked in globals', () => {
-    const deps = {
-      instances: [], kinds: [], variants: {}, config: { services: {} } as LoftConfig,
-      running: () => false, visible: () => false, badge: () => 0,
-      trayBackend: 'auto' as const, autostartFix: 'native' as const, iconEpoch: 0,
-    };
+    const deps = base({ services: {} });
     expect(buildHubState({ ...deps, autostartBlocked: true }).globals.autostartBlocked).toBe(true);
     expect(buildHubState({ ...deps, autostartBlocked: false }).globals.autostartBlocked).toBe(false);
   });
@@ -106,13 +103,15 @@ describe('buildHubState', () => {
   it('carries the remediation the warning should offer', () => {
     // The renderer picks its wording off this; main is the only place that knows both the
     // packaging and the desktop.
-    const deps = {
-      instances: [], kinds: [], variants: {}, config: { services: {} } as LoftConfig,
-      running: () => false, visible: () => false, badge: () => 0,
-      trayBackend: 'auto' as const, autostartBlocked: true, iconEpoch: 0,
-    };
+    const deps = { ...base({ services: {} }), autostartBlocked: true };
     expect(buildHubState({ ...deps, autostartFix: 'gnome' }).globals.autostartFix).toBe('gnome');
     expect(buildHubState({ ...deps, autostartFix: 'flatpak' }).globals.autostartFix).toBe('flatpak');
     expect(buildHubState({ ...deps, autostartFix: 'native' }).globals.autostartFix).toBe('native');
+  });
+
+  it('tells the settings page what this system has, and nothing more about it', () => {
+    const features = { trayStyles: false, launchers: false, connectedApps: false, windowButtons: true };
+    expect(buildHubState({ ...base({ services: {} }), features }).globals.features)
+      .toEqual({ trayStyles: false, launchers: false, connectedApps: false });
   });
 });

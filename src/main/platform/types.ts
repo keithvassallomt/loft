@@ -1,4 +1,4 @@
-import type { AutostartFix, TrayBackend } from '../../shared/hubTypes';
+import type { AutostartFix, HubFeatures, TrayBackend } from '../../shared/hubTypes';
 import type { ServiceInstance } from '../instances';
 import type { Messaging } from '../messaging';
 import type { Notifications, NotificationsDeps } from '../notifications';
@@ -15,6 +15,9 @@ export interface PlatformBasics {
   configHome(env: NodeJS.ProcessEnv): string;
   /** The system part of the user agent, between the brackets. */
   userAgentSystem: string;
+  /** Error codes that mean another program has the file open for a moment (a virus scanner,
+   *  a backup), so replacing it is worth another try. */
+  fileBusyCodes: readonly string[];
 }
 
 /** Windows are named by their title, which is why no two of Loft's may share one. */
@@ -54,8 +57,18 @@ export interface StatusLine {
   refresh(): void;
 }
 
+/** What Loft shows on this system, where the systems differ. */
+export interface PlatformFeatures extends HubFeatures {
+  /** Minimize and maximize buttons in the title bar. */
+  windowButtons: boolean;
+  /** Loft decides where its windows open. False where the desktop does (Wayland), and a saved
+   *  position means nothing. */
+  placesWindows: boolean;
+}
+
 /** Everything about Loft that depends on the system it runs on. */
 export interface Platform {
+  features: PlatformFeatures;
   windows: WindowControl;
   autostart: Autostart;
   launchers: Launchers;

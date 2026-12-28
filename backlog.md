@@ -28,6 +28,7 @@ Windows 11 only. Windows 10 is not supported. The first version goes in the
 - [x] Try the [two riskiest parts](#tried-on-a-real-windows-pc) on a real Windows PC
 - [x] Write the [plan](#plan)
 - [/] [Stage 1](#1-move-the-linux-parts-into-their-own-folder)
+- [/] [Stage 2](#2-loft-opens-on-windows)
 
 ### Plan
 
@@ -58,18 +59,28 @@ against stand-in GNOME, KDE and other desktops, and sent exactly the same things
 
 #### 2. Loft opens on Windows
 
-- [ ] Build commands that work in Windows' own shell
-- [ ] The development run check, so test runs don't write real entries
-- [ ] Windows folders and browser identity
-- [ ] Tray: left click opens Loft, right click shows the menu
-- [ ] Minimize and maximize buttons
-- [ ] Settings page: hide what doesn't apply, and reword the rest. The platform says which settings to
+- [x] Build commands that work in Windows' own shell
+- [x] The development run check, so test runs don't write real entries
+- [x] Windows folders and browser identity
+- [x] Tray: left click opens Loft, right click shows the menu
+- [x] Minimize and maximize buttons
+- [x] Settings page: hide what doesn't apply, and reword the rest. The platform says which settings to
       show
-- [ ] Retry when Windows briefly refuses to save the settings
-- [ ] Removing a service: sign out at once, delete the folder at the next start
+- [x] Retry when Windows briefly refuses to save the settings
+- [x] Removing a service: sign out at once, delete the folder at the next start. This was broken on
+      Linux too
+- [x] Keith signs in to all six services on the VM, and checks resizing from the edges, the tray menu,
+      the title bar buttons, text size, the grid and dragging services around
+- [ ] Keith checks a saved position on a monitor that has gone, and logging off with Loft open. Both
+      have only been simulated, as the VM has one screen
 
-Done when Keith can sign in to all six services on the VM, and has checked resizing from the edges,
-dragging services around, and a saved position on a monitor that has gone.
+Checked by script on the VM on 28 December 2026, with throwaway settings: starting in the tray, the
+click on its icon, the title bar buttons, resizing, a position on a missing screen, settings held open
+by another program, start at login, and removing a service. Telegram loaded, without signing in.
+
+Until the later stages, Loft on Windows sends no notifications and has no Do Not Disturb of Windows'
+own (stage 3), shares the first screen without asking when a page wants to share one (stage 4), and
+has no Connected Apps (stage 5).
 
 #### 3. Notifications, Do Not Disturb and start at login
 
@@ -120,7 +131,8 @@ Done when Loft is live in the Store.
 
 ### What the lists below are based on
 
-They come from reading the code on 28 December 2026. Loft itself has not been run on Windows yet.
+They come from reading the code on 28 December 2026, before Loft had run on Windows. "Where it is now"
+is the Linux version. The Windows one goes in `src/main/platform/windows/`.
 What Electron offers is taken from the documentation of the version Loft uses, 45.6.2.
 
 ### Parts that need a Windows version
@@ -142,9 +154,11 @@ What Electron offers is taken from the documentation of the version Loft uses, 4
 | Settings page | [GlobalSettings.svelte](src/renderer/hub/components/GlobalSettings.svelte), [ServiceDetail.svelte](src/renderer/hub/components/ServiceDetail.svelte), [About.svelte](src/renderer/hub/components/About.svelte) | Hide the tray backend choice. Reword the launcher option, the start at login warning and "messaging apps on Linux". |
 | Package | [electron-builder.yml](electron-builder.yml) | An AppX package for the Store, which signs it for us, and later an ordinary installer for GitHub. electron-builder can't make the Store package on Linux. |
 | Releases | [release.yml](.github/workflows/release.yml) | A Windows build job that makes the Store package. |
-| Build commands and tests | [package.json](package.json), [tests/](tests/) | The scripts use `mkdir -p`, `cp` and `env -u`, which Windows' own shell doesn't have. Many tests expect Linux paths, so keep running them on Linux or fix them. |
+| Build commands and tests | [package.json](package.json), [tests/](tests/) | The scripts use `mkdir -p`, `cp` and `env -u`, which Windows' own shell doesn't have. The scripts are done. 57 tests fail on Windows, all because they expect Linux folders, paths, permissions or the Linux user agent, so keep running them on Linux or fix them. |
 
 ### Shared code that would go wrong on Windows
+
+Stage 2 dealt with all of these.
 
 - **No way back to a closed window.** With no D-Bus, the tray and notifications fail with only a line
   in the log. Closing the window would then hide it with no icon to bring it back, so the tray comes

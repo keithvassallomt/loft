@@ -7,6 +7,7 @@ import { computeLayout } from './layout';
 import { formatWindowTitle } from './serviceTitle';
 import { createServiceView, type ServiceView } from './serviceView';
 import type { ServiceHost } from './serviceHost';
+import { openingBounds, placeWindow, watchSize, windowButtons, type WindowPlace } from './windowPlacement';
 
 /**
  * A detached host: one BrowserWindow showing exactly one service, with our own
@@ -39,6 +40,7 @@ export function createServiceWindow(
   opts: {
     minimized: boolean;
     onQuit: () => boolean;
+    place: WindowPlace;
     view?: ServiceView;
     /** Called after bounds/zoom land in the in-memory config, so main can flush them to
      *  disk while the app is alive. The session-end signal handler cannot write anything
@@ -49,14 +51,12 @@ export function createServiceWindow(
   const saved = cfg.services[def.id]?.window;
 
   const window = new BrowserWindow({
-    width: saved?.width ?? 1100,
-    height: saved?.height ?? 800,
-    x: saved?.x,
-    y: saved?.y,
+    ...openingBounds(saved, opts.place.workAreas()),
     frame: false,
     show: false,
     title: def.displayName,
   });
+  const placement = placeWindow(window, saved, opts.place);
 
   // Guarded send — the titlebar's frame can be transiently gone during navigation,
   // and setBadge fires from handlers that can land in that window.
@@ -77,7 +77,10 @@ export function createServiceWindow(
   // Held rather than only forwarded: the conversation can be reported before this titlebar
   // has finished loading, and a send into a view with no listener yet is simply lost.
   let canPin = false;
+  const buttons = windowButtons(window, opts.place,
+    (state) => safeSend(titlebar, 'titlebar:set-window-buttons', state));
   titlebar.webContents.on('did-finish-load', () => {
+    buttons.push();
     safeSend(titlebar, 'titlebar:set-can-pin', canPin);
     safeSend(titlebar, 'titlebar:set-service', def.displayName);
     // The id, not a bare flag: the renderer needs it as the drag payload so the rail
@@ -110,13 +113,13 @@ export function createServiceWindow(
   // never the view inside it.
   sv.setVisible(true);
   relayout();
-  window.on('resize', relayout);
+  watchSize(window, opts.place, relayout);
 
   // Close-to-tray: hide unless the app is actually quitting.
   window.on('close', (e) => {
     if (!opts.onQuit()) {
       e.preventDefault();
-      window.hide();
+      placement.putAway();
     }
   });
 
@@ -125,12 +128,9 @@ export function createServiceWindow(
   // records its state. The flush has to happen here, while the app is alive: at a Flatpak
   // logout the session-end handler has ~21ms before Chromium aborts and cannot write.
   const persist = (): void => {
-    const [w, h] = window.getSize();
-    const [x, y] = window.getPosition();
-    cfg.services[def.id] = {
-      ...cfg.services[def.id],
-      window: { x, y, width: w, height: h, zoom: sv.getZoom() },
-    };
+    const prev = cfg.services[def.id];
+    const bounds = placement.bounds() ?? prev?.window ?? openingBounds(undefined, []);
+    cfg.services[def.id] = { ...prev, window: { ...bounds, zoom: sv.getZoom() } };
     opts.onPersisted?.();
   };
   window.on('resize', persist);
@@ -154,12 +154,9 @@ export function createServiceWindow(
     window,
     serviceView: sv.view,
     titlebarView: titlebar,
-    show: () => {
-      window.show();
-      window.focus();
-    },
-    hide: () => window.hide(),
-    isVisible: () => window.isVisible(),
+    show: () => placement.reveal(),
+    hide: () => placement.putAway(),
+    isVisible: () => placement.onScreen(),
     setZoom: (delta: number) => {
       sv.setZoom(delta);
       persist();

@@ -49,6 +49,15 @@ export function instanceNumber(id: string, kind: string): number {
   return n >= 2 ? n : 0;
 }
 
+/**
+ * The kind an instance id belongs to, or undefined if Loft would never allocate it. Safe to
+ * build a folder name from when it answers: nothing but a kind and a number gets through.
+ */
+export function kindOfInstanceId(id: string): string | undefined {
+  const kind = id.includes('-') ? id.slice(0, id.indexOf('-')) : id;
+  return getKind(kind) && instanceNumber(id, kind) > 0 ? kind : undefined;
+}
+
 export function defaultInstanceName(kindDisplayName: string, n: number): string {
   return n <= 1 ? kindDisplayName : `${kindDisplayName} ${n}`;
 }

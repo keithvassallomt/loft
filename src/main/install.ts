@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import type { ServiceKind } from './registry';
 import type { LoftConfig, ServiceConfig } from './config';
 import {
@@ -11,8 +11,49 @@ import { partitionDir } from './paths';
 type Env = NodeJS.ProcessEnv;
 
 export function removePartitionData(id: string, env: Env = process.env): void {
-  const dir = partitionDir(id, env);
-  if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
+  // Retries because Windows can hold on to a file for a moment after its program has gone.
+  rmSync(partitionDir(id, env), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+}
+
+/**
+ * Delete the login data of accounts removed during the last run.
+ *
+ * Not while Loft is running: Chromium keeps an account's session open until Loft quits, whether
+ * or not a page uses it. Deleting the folder under it leaves the old login working, and a new
+ * one made after adding the service again is written to files that no longer have a name, so it
+ * is gone at the next start. On Windows the folder can't be deleted then at all. So removing an
+ * account signs it out at once (index.ts, `session.clearData`) and the folder goes here, before
+ * anything has opened a session.
+ *
+ * `trusted` is false for settings restored from the backup. They are older than the logins on
+ * disk, and an account on that list may have been added again since, so the list is dropped.
+ *
+ * @returns whether the config changed.
+ */
+export function deleteRemovedPartitions(
+  cfg: LoftConfig, trusted: boolean, env: Env = process.env,
+): boolean {
+  const ids = cfg.deletePartitions;
+  if (!ids) return false;
+  const left = trusted ? ids.filter((id) => {
+    try {
+      removePartitionData(id, env);
+      return false;
+    } catch (err) {
+      console.error(`Could not delete ${id}'s login data; trying again next time:`, err);
+      return true;
+    }
+  }) : [];
+  if (left.length) cfg.deletePartitions = left;
+  else delete cfg.deletePartitions;
+  return left.length !== ids.length;
+}
+
+/** An account that is back keeps its folder. */
+function keepPartition(id: string, cfg: LoftConfig): void {
+  const left = cfg.deletePartitions?.filter((x) => x !== id) ?? [];
+  if (left.length) cfg.deletePartitions = left;
+  else delete cfg.deletePartitions;
 }
 
 /**
@@ -50,6 +91,7 @@ export function addInstance(
   if (name !== defaultInstanceName(kind.displayName, n)) entry.name = name;
 
   cfg.services[id] = entry;
+  keepPartition(id, cfg);
   const inst = resolveInstance(id, cfg)!;
   deployInstanceIcon(inst, { env: opts.env, iconSourceDir: opts.iconSourceDir });
   return inst;
@@ -88,11 +130,13 @@ export function adoptInstance(
   if (name !== defaultInstanceName(kind.displayName, n)) entry.name = name;
 
   cfg.services[id] = entry;
+  keepPartition(id, cfg);
   const inst = resolveInstance(id, cfg)!;
   deployInstanceIcon(inst, { env: opts.env, iconSourceDir: opts.iconSourceDir });
   return inst;
 }
 
+/** `deleteData` only marks the login data: deleteRemovedPartitions deletes it. */
 export function removeInstance(
   inst: ServiceInstance,
   cfg: LoftConfig,
@@ -103,5 +147,5 @@ export function removeInstance(
   removeLauncher(inst);
   removeInstanceIcon(inst.id, env);
   delete cfg.services[inst.id];
-  if (deleteData) removePartitionData(inst.id, env);
+  if (deleteData) cfg.deletePartitions = [...new Set([...(cfg.deletePartitions ?? []), inst.id])];
 }

@@ -104,6 +104,8 @@
         Your desktop has no settings panel for this. Allow it with Flatseal (Background
         → Run in background), or run:
         <code>flatpak permission-set background background chat.loft.Loft yes</code>
+      {:else if hubState.globals.autostartFix === 'windows'}
+        Turn Loft on in Windows Settings, under Apps → Startup.
       {:else}
         Loft could not write its autostart entry. Check that
         <code>~/.config/autostart</code> exists and is writable.
@@ -118,10 +120,12 @@
     <input type="checkbox" checked={svc.dnd} onchange={(e) => set({ dnd: e.currentTarget.checked })} />
     <span>Do Not Disturb</span>
   </label>
-  <label class="toggle">
-    <input type="checkbox" checked={svc.launcher} onchange={(e) => set({ launcher: e.currentTarget.checked })} />
-    <span>Create a desktop launcher</span>
-  </label>
+  {#if hubState.globals.features.launchers}
+    <label class="toggle">
+      <input type="checkbox" checked={svc.launcher} onchange={(e) => set({ launcher: e.currentTarget.checked })} />
+      <span>Create a desktop launcher</span>
+    </label>
+  {/if}
 
   <div class="trouble">
     <h3>Troubleshooting</h3>
@@ -133,7 +137,7 @@
 
   {#if showRemove}
     <Modal title={`Remove ${svc.displayName}?`} confirmLabel="Remove" destructive onConfirm={confirmRemove} onCancel={() => (showRemove = false)}>
-      <p class="remove-msg">This removes {svc.displayName} from your desktop.</p>
+      <p class="remove-msg">This removes {svc.displayName} from Loft.</p>
       <label class="checkbox"><input type="checkbox" bind:checked={deleteData} /> Also delete login data</label>
     </Modal>
   {/if}
