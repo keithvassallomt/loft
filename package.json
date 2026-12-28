@@ -38,12 +38,12 @@
     "@sveltejs/vite-plugin-svelte": "^7.2.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/svelte": "^5.4.2",
-    "@types/jsdom": "^21.1.7",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^22.20.1",
     "electron": "^45.6.2",
     "electron-builder": "^26.15.3",
     "esbuild": "^0.28.1",
-    "jsdom": "^25.0.1",
+    "jsdom": "^31.3.0",
     "svelte": "^5.56.4",
     "svelte-check": "^4.7.2",
     "typescript": "~5.9",
@@ -51,6 +51,16 @@
     "vitest": "^4.1.10"
   },
   "dependencies": {
-    "dbus-next": "^0.10.2"
+    "dbus-next": "^0.10.2",
+    "usocket": "file:stubs/usocket"
+  },
+  "overrides": {
+    "dbus-next": {
+      "usocket": "$usocket",
+      "xml2js": "^0.6.2"
+    },
+    "minimatch@>=7 <11": "^11.0.28",
+    "semver@7": "^7.8.6",
+    "tar@7": "^8.2.3"
   }
 }

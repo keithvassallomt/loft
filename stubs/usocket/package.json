@@ -1,0 +1,7 @@
+{
+  "name": "usocket",
+  "version": "0.0.0",
+  "description": "Keeps the real usocket out of Loft (see index.js)",
+  "private": true,
+  "main": "index.js"
+}

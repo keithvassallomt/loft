@@ -56,3 +56,7 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
 - [x] Confirm the cause
 - [x] Answer `NotSignedIn` instead of `Timeout`
 - [x] Send a message through each of the six services to check the change
+
+## npm audit
+
+- [x] Fix the vulnerabilities in `node_modules` and `package-lock.json`

@@ -297,6 +297,7 @@ Run them on Linux. Dozens fail on Windows because they expect Linux paths and pe
 ## Development Rules
 
 - **Always check latest versions**: When adding or referencing any dependency (npm package, Electron API, extension API, etc.), look up the current version online. Do not assume version numbers from training data.
+- **`overrides` in `package.json` replaces vulnerable packages that Loft gets through others.** `dbus-next` has had no release since 2022, and `electron-builder` pins old versions. `usocket` is replaced by `stubs/usocket`, which fails to load on purpose: `dbus-next` then uses Node's own sockets, as it does in the released packages, where the real one failed to compile (checked in the 1.2.0 deb and Flatpak). Don't put the real one back to "repair" it: that would send all of Loft's D-Bus traffic through a compiled module. When dependencies change, regenerate `generated-sources.json` too (`flatpak/README.md`).
 
 ## Development
 

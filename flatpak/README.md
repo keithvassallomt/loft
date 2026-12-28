@@ -78,7 +78,7 @@ flatpak-node-generator npm package-lock.json \
   --electron-node-headers
 ```
 
-This produces ~1100 sources: the full npm `_cacache` (every lockfile tarball,
+This produces ~900 sources: the full npm `_cacache` (every lockfile tarball,
 for **all** arches thanks to `lockfileVersion 3` listing every optional per-arch
 package), the Electron prebuilt binary zips for `x64`/`arm64` (Electron 45 ships no `armv7l`), the
 matching `SHASUMS256.txt`, the Electron node headers, and small setup scripts
