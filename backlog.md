@@ -11,6 +11,7 @@ item ships, remove it and make sure `CHANGELOG.md` covers it.
 
 - [/] [Loft on Windows](#loft-on-windows)
 - [ ] [Loft on macOS](#loft-on-macos)
+- [ ] [Notifications for incoming calls](#notifications-for-incoming-calls)
 
 ---
 
@@ -30,6 +31,7 @@ Windows 11 only. Windows 10 is not supported. The first version goes in the
 - [x] [Stage 1](#1-move-the-linux-parts-into-their-own-folder)
 - [x] [Stage 2](#2-loft-opens-on-windows)
 - [x] [Stage 3](#3-notifications-do-not-disturb-and-start-at-login)
+- [x] [Stage 4](#4-screen-sharing)
 
 ### Plan
 
@@ -79,8 +81,7 @@ Checked by script on the VM on 28 December 2026, with throwaway settings: starti
 click on its icon, the title bar buttons, resizing, a position on a missing screen, settings held open
 by another program, start at login, and removing a service. Telegram loaded, without signing in.
 
-Until the later stages, Loft on Windows shares the first screen without asking when a page wants to
-share one (stage 4), and has no Connected Apps (stage 5).
+Until stage 5, Loft on Windows has no Connected Apps.
 
 #### 3. Notifications, Do Not Disturb and start at login
 
@@ -106,10 +107,24 @@ Start menu. The installed Loft won't do either.
 
 #### 4. Screen sharing
 
-- [ ] A picker listing screens and windows with a preview, and a Cancel that shares nothing
-- [ ] Leave Linux alone, where the desktop already asks
+- [x] A picker listing screens and windows with a preview, and a Cancel that shares nothing
+- [x] Leave Linux alone, where the desktop already asks
+- [x] The computer's sound with a whole screen, when the service asks for it and the user ticks the box.
+      Loft's own sound is left out, so the others in a call don't hear themselves
+- [x] Keith makes a call in every service that has them, with camera, microphone and screen sharing
 
 Done when a call with camera, microphone and screen sharing works in every service that has them.
+
+Checked by script on the VM on 28 December 2026, with a stand-in for Element: sharing a screen and a
+window, Cancel, Esc and closing the picker, a window opened while the picker was up, a call's own
+window asking, and a page that goes away while asking. The picker was up within 0.2 seconds. A sound
+from another program was shared, and one from Loft itself wasn't. The VM has no camera, so Chromium's
+test camera stood in for one.
+
+There is an older way for a page to ask, made for Chrome extensions. Loft shows the picker for it as
+well and Cancel works, but choosing a window still shares the whole screen, and Electron gives no way
+to tell the two requests apart. None of the services should need it, as it doesn't work for them in
+Chrome.
 
 #### 5. Connected Apps
 
@@ -165,7 +180,7 @@ What Electron offers is taken from the documentation of the version Loft uses, 4
 | A launcher for each service | [desktop.ts](src/main/platform/linux/desktop.ts) | Leave it out. Windows hides Start menu shortcuts made by a Store app. The closest thing is a list of services when right-clicking Loft on the taskbar. |
 | Showing, focusing and hiding windows | [shellHelper.ts](src/main/platform/linux/gnome/shellHelper.ts), [kwin.ts](src/main/platform/linux/kde/kwin.ts), `windows` in [linux/index.ts](src/main/platform/linux/index.ts) | Electron's own calls should be enough. A hidden window leaves the taskbar and Alt+Tab without help. |
 | Where files are kept | [linux/basics.ts](src/main/platform/linux/basics.ts) | Windows' app data folders. Unchanged, Loft would make `.config` and `.local` folders in the user's home. |
-| Screen sharing | [session.ts](src/main/session.ts) | **Loft needs its own picker**, listing screens and windows with a preview, and a way to cancel. In Chrome the browser shows that dialog, and Electron doesn't include it. Loft takes the first source it is given, so today it would share the first screen without asking. |
+| Screen sharing | [session.ts](src/main/session.ts) | **Loft needs its own picker**, listing screens and windows with a preview, and a way to cancel. In Chrome the browser shows that dialog, and Electron doesn't include it. Without a picker, Loft would share the first screen without asking. |
 | Browser identity | [linux/basics.ts](src/main/platform/linux/basics.ts) | The user agent always says Linux. It has to say Windows. |
 | Light and dark theme | [appearance.ts](src/main/platform/linux/appearance.ts) | Nothing to write. Electron follows Windows by itself, so leave the watcher out. |
 | Control by other programs, including Connected Apps | [loftService.ts](src/main/platform/linux/dbus/loftService.ts), [messagingService.ts](src/main/platform/linux/dbus/messagingService.ts), the two `.service` files in [data/](data/) | A named pipe is the usual replacement, and ordinary programs can reach one in a Store app. Pairing, finding and sending don't depend on D-Bus and carry over. The calling program would have to start Loft itself, with `--minimized`, through a command name declared in the package. |
@@ -290,3 +305,28 @@ Apple, and asks the user for permission to use the camera, microphone and screen
 - [ ] Reuse the separation done for Windows, or do it here if macOS comes first
 - [ ] Decide whether to pay for an Apple developer account, which signing needs
 - [ ] Write the plan
+
+---
+
+## Notifications for incoming calls
+
+An incoming Messenger call shows no notification, on any system. Loft drops all of Messenger's own
+notifications and makes its own from the unread chats in the list, so that no message is announced
+twice ([bridge.ts](src/preload/notify/bridge.ts)). A ringing call isn't an unread chat. Telegram works
+the same way, so its calls should be missed too. The other services' notifications are passed on, so
+their calls show if the service announces them.
+
+We don't know yet whether Messenger and Telegram send a notification for a call at all.
+
+- [ ] Log what each of them does when a call comes in: the notifications Loft drops, what appears on
+      the page, and whether the ringtone loops. One real call to each, with Loft in the tray. The log
+      names no people and holds no message text
+- [ ] If they send one, let it through and go on dropping the ones for messages. If not, notice the
+      incoming call on the page and make the notification from that
+- [ ] Make sure the ringtone can be heard. Loft lets a looping sound through, but one that doesn't
+      loop is silenced by Do Not Disturb and while Loft is in front
+      ([notificationSound.ts](src/preload/notify/notificationSound.ts))
+- [ ] Decide whether a call should get through Do Not Disturb
+
+Done when a call to Messenger and to Telegram shows who is calling, with Loft in the tray, and a
+message is still announced only once.

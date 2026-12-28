@@ -17,7 +17,7 @@ function copy(files, toDir) {
 
 const pngsIn = (dir) => readdirSync(join(ROOT, dir)).filter((f) => f.endsWith('.png')).map((f) => join(dir, f));
 
-const pages = { titlebar: 'titlebar', recovery: 'recovery', rail: 'rail', grid: 'grid', gridOverlay: 'overlay' };
+const pages = { titlebar: 'titlebar', recovery: 'recovery', rail: 'rail', grid: 'grid', gridOverlay: 'overlay', picker: 'picker' };
 for (const [page, css] of Object.entries(pages)) {
   copy([`src/renderer/${page}/index.html`, `src/renderer/${page}/${css}.css`], `renderer/${page}`);
 }

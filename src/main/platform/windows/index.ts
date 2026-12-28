@@ -1,5 +1,6 @@
 import { app, Notification } from 'electron';
 import { createNotifications } from '../../notifications';
+import { createScreenPicker } from '../../screenPicker';
 import type { Platform } from '../types';
 import { createAutostart, createStoreAutostart } from './autostart';
 import { createHelper } from './helper';
@@ -17,7 +18,7 @@ import { startTray } from './tray';
 const LOFT = { appId: 'chat.loft.Loft', clickId: '{1EACF1C9-689E-453D-9B5D-17EF40A9B612}' };
 const LOFT_DEV = { appId: 'chat.loft.Loft.dev', clickId: '{FA09F9BE-6DAD-4FBB-AD2A-AAE171099044}' };
 
-/** Windows 11. Screen sharing and Connected Apps are still to come (backlog.md). */
+/** Windows 11. Connected Apps are still to come (backlog.md). */
 export function createWindowsPlatform(): Platform {
   // Both have to be set before the first window opens, which this is.
   const me = app.isPackaged ? LOFT : LOFT_DEV;
@@ -73,6 +74,8 @@ export function createWindowsPlatform(): Platform {
     }),
 
     startStatusLine: () => undefined,
+
+    askToShare: createScreenPicker(),
 
     // Chromium follows the Windows setting by itself, while Loft runs too.
     watchTheme: () => ({ stop: () => {} }),

@@ -101,6 +101,9 @@ export function createLinuxPlatform(): Platform {
     // other DEs.
     startStatusLine: (collect) => (gnome ? startBackgroundStatus({ collect }) : undefined),
 
+    // The desktop's portal shows its own dialog, and a second one would only be in the way.
+    askToShare: undefined,
+
     watchTheme: (onChange) => watchAppearance(onChange),
 
     startRemoteControl: (deps, messaging) => startLoftDbusService(deps, messaging),

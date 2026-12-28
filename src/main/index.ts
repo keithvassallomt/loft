@@ -496,6 +496,7 @@ function openService(def: ServiceInstance, minimized: boolean, view?: ServiceVie
     minimized,
     onQuit: () => quitting,
     place: windowPlace,
+    askToShare: platform.askToShare,
     view,
     onPersisted: () => boundsFlush.schedule(),
   });
@@ -2251,6 +2252,7 @@ if (isPrimaryInstance) {
       services: () => listServices(), // read fresh each refresh — the set changes at runtime
       onQuit: () => quitting,
       place: windowPlace,
+      askToShare: platform.askToShare,
       onPersisted: () => boundsFlush.schedule(),
       badge: (id) => currentBadge.get(id) ?? 0,
       problem: serviceProblem,

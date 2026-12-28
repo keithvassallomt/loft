@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Bundle the five browser renderer scripts with esbuild.
+ * Bundle the browser renderer scripts with esbuild.
  *
  * These are the pages Loft draws itself — the rail, the grid chrome, the grid drop
- * overlay, the service titlebar, and the stuck-view recovery screen. Each is loaded by its
+ * overlay, the service titlebar, the stuck-view recovery screen and the screen sharing
+ * picker. Each is loaded by its
  * own index.html as `<script src="...">`, so the emitted file has to be something a
  * browser can execute directly.
  *
@@ -12,7 +13,7 @@
  * is a SCRIPT to TypeScript and emits bare, but the moment tsconfig moved to
  * module=node16, impliedNodeFormat made every file a CommonJS module and the emit gained
  * `Object.defineProperty(exports, "__esModule", ...)`. `exports` does not exist in a
- * browser, so all five died on line 2 with a ReferenceError — an empty rail and a window
+ * browser, so all of them died on line 2 with a ReferenceError: an empty rail and a window
  * stuck on the loading cursor (2026-07-25).
  *
  * Bundling them here fixes that at the root rather than by pinning tsconfig to a
@@ -40,13 +41,14 @@ export const RENDERER_BUNDLES = [
   { entry: 'src/renderer/gridOverlay/overlay.ts', outfile: 'dist/renderer/gridOverlay/overlay.js' },
   { entry: 'src/renderer/titlebar/titlebar.ts', outfile: 'dist/renderer/titlebar/titlebar.js' },
   { entry: 'src/renderer/recovery/recovery.ts', outfile: 'dist/renderer/recovery/recovery.js' },
+  { entry: 'src/renderer/picker/picker.ts', outfile: 'dist/renderer/picker/picker.js' },
 ];
 
 /**
- * `iife` is the deliberate choice, not `esm`: two of the five (titlebar, recovery) are
+ * `iife` is the deliberate choice, not `esm`: some of them (titlebar, recovery, picker) are
  * loaded as classic `<script>` rather than `<script type="module">`, and an IIFE is the
  * one format both tag styles execute. It also keeps each page's top-level declarations out
- * of the shared global scope, which nothing relies on — none of the five assigns to
+ * of the shared global scope, which nothing relies on: none of them assigns to
  * window/globalThis, and no index.html uses inline handlers (both verified).
  *
  * `target` tracks tsconfig's ES2022 so the two toolchains agree on downlevelling.

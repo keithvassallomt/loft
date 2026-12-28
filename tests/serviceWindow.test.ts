@@ -89,6 +89,7 @@ const make = (view: ReturnType<typeof fakeView>, minimized = false): void => {
     minimized,
     onQuit: () => false,
     place: { buttons: false, workAreas: () => [] },
+    askToShare: undefined,
     view: view as never,
   });
 };

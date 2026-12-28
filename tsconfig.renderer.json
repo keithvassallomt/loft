@@ -24,6 +24,7 @@
     "src/renderer/grid/**/*.ts",
     "src/renderer/gridOverlay/**/*.ts",
     "src/renderer/titlebar/**/*.ts",
-    "src/renderer/recovery/**/*.ts"
+    "src/renderer/recovery/**/*.ts",
+    "src/renderer/picker/**/*.ts"
   ]
 }
