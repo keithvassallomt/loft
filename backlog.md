@@ -27,8 +27,9 @@ Windows 11 only. Windows 10 is not supported. The first version goes in the
 - [x] Settle the [decisions](#decisions-for-windows)
 - [x] Try the [two riskiest parts](#tried-on-a-real-windows-pc) on a real Windows PC
 - [x] Write the [plan](#plan)
-- [/] [Stage 1](#1-move-the-linux-parts-into-their-own-folder)
-- [/] [Stage 2](#2-loft-opens-on-windows)
+- [x] [Stage 1](#1-move-the-linux-parts-into-their-own-folder)
+- [x] [Stage 2](#2-loft-opens-on-windows)
+- [x] [Stage 3](#3-notifications-do-not-disturb-and-start-at-login)
 
 ### Plan
 
@@ -51,7 +52,6 @@ platform for "the tray" or "notifications", and never checks the system itself.
       the data folder, then take the single-instance lock, then read the settings
 - [x] Load only the matching folder, so Windows never loads the D-Bus library
 - [x] Add a test that fails if shared code reaches into a system's folder
-- [ ] Keith uses that build on Linux for a few days, including a logout
 
 All 1,375 tests still pass. One of them needed more than its import lines changed: removing a service
 is now told how to remove a launcher. On 28 December 2026 the old and new versions were also run
@@ -71,28 +71,38 @@ against stand-in GNOME, KDE and other desktops, and sent exactly the same things
       Linux too
 - [x] Keith signs in to all six services on the VM, and checks resizing from the edges, the tray menu,
       the title bar buttons, text size, the grid and dragging services around
-- [ ] Keith checks a saved position on a monitor that has gone, and logging off with Loft open. Both
-      have only been simulated, as the VM has one screen
+- [x] Keith logs off with Loft open and signs back in: no errors, and every service still signed in
+
+A saved position on a monitor that has gone has only been simulated, as the VM has one screen.
 
 Checked by script on the VM on 28 December 2026, with throwaway settings: starting in the tray, the
 click on its icon, the title bar buttons, resizing, a position on a missing screen, settings held open
 by another program, start at login, and removing a service. Telegram loaded, without signing in.
 
-Until the later stages, Loft on Windows sends no notifications and has no Do Not Disturb of Windows'
-own (stage 3), shares the first screen without asking when a page wants to share one (stage 4), and
-has no Connected Apps (stage 5).
+Until the later stages, Loft on Windows shares the first screen without asking when a page wants to
+share one (stage 4), and has no Connected Apps (stage 5).
 
 #### 3. Notifications, Do Not Disturb and start at login
 
-- [ ] Notifications, with the account's name, its picture, and a click that opens the chat
-- [ ] The helper program, in `native/windows-helper/`. Loft starts it and reads what it prints. It
+- [x] Notifications, with the account's name, its picture, and a click that opens the chat
+- [x] The helper program, in `native/windows-helper/`. Loft starts it and reads what it prints. It
       reports Do Not Disturb, and switches start at login on and off. Written in Rust, starting from
       the two test programs, so only the Windows build needs Rust. It ships inside
       Loft, built so that it needs nothing else on the PC: users never install or see it
-- [ ] The "blocked" warning, pointing to Settings > Apps > Startup
+- [x] The "blocked" warning, pointing to Settings > Apps > Startup. It goes away when the user allows it
+      there and comes back to Loft
+- [x] Keith tries it with real messages
 
-Done when notifications and badges work with the window open, hidden and fully covered, and stay quiet
-in Do Not Disturb. Start at login can only be checked fully in stage 6.
+Start at login can only be checked fully in stage 6.
+
+Checked by script on the VM on 28 December 2026, with a stand-in for Element: notifications and badges
+with Loft covered, minimized and in the tray, and none while looking at the chat. A real click brought
+Loft to the front from the tray and opened the chat. A click on an older notification while Loft wasn't
+running started it with that service open. The helper reported Do Not Disturb going on and off within
+0.2 seconds.
+
+A development run calls itself Electron on its notifications, and leaves an "Electron" entry in the
+Start menu. The installed Loft won't do either.
 
 #### 4. Screen sharing
 
@@ -118,6 +128,15 @@ Done when a paired program on the VM can find a chat, write in it and send, usin
       Decide whether Windows shows Loft or Loft Chat in the Start menu and on notifications
 - [ ] The list of services when right-clicking Loft on the taskbar
 - [ ] A Windows job in [release.yml](.github/workflows/release.yml) that builds it
+- [ ] What stage 3 needs from the package:
+  - The helper built with `--required` and left outside the archive (`asarUnpack` for `dist/native`)
+  - The startup entry named `LoftStartup`, which is the name the helper asks for
+  - The id a click on a notification starts Loft by, the same as `LOFT` in
+    [windows/index.ts](src/main/platform/windows/index.ts)
+  - Pictures on notifications. Windows keeps a package's files in a folder of its own, so check that it
+    still finds the ones Loft saves
+- [ ] Decide what happens when the user turns Loft on under Settings > Apps > Startup and no service is
+      set to open at login. Today Loft would turn it off again at the next start
 - [ ] Install it unsigned on the VM and repeat the checks from stages 2 to 5, plus start at login
 - [ ] The privacy policy, demo logins and listing, from [the Store list](#the-microsoft-store)
 - [ ] Submit it

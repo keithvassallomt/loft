@@ -127,7 +127,7 @@ describe('startNotifications', () => {
     await n.handle('messenger', { title: 'Ann', body: 'hi', href: '/t/123' });
 
     expect(server.notifyCalls).toEqual([
-      { appName: 'messenger', appIcon: '/icons/messenger.png', summary: 'Ann', body: 'hi', imagePath: undefined },
+      { service: 'messenger', appName: 'messenger', appIcon: '/icons/messenger.png', summary: 'Ann', body: 'hi', imagePath: undefined },
     ]);
 
     server.fireAction(1); // the id returned by the fake server's first notify()

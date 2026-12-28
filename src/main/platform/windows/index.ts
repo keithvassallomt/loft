@@ -1,11 +1,34 @@
-import { app } from 'electron';
+import { app, Notification } from 'electron';
 import { createNotifications } from '../../notifications';
 import type { Platform } from '../types';
-import { createAutostart } from './autostart';
+import { createAutostart, createStoreAutostart } from './autostart';
+import { createHelper } from './helper';
+import { createToasts, type Toasts } from './toasts';
 import { startTray } from './tray';
 
-/** Windows 11. Notifications, Do Not Disturb and Connected Apps are still to come (backlog.md). */
+/**
+ * Who Loft is to Windows, which decides the name and picture on its notifications and what a
+ * click on one of them starts. The second id is what Windows starts Loft by for such a click,
+ * so it must never change, and the Store package has to name the same one.
+ *
+ * A development run is someone else. Electron adds a Start menu entry for whoever sends a
+ * notification, and for a development run that entry starts a bare Electron.
+ */
+const LOFT = { appId: 'chat.loft.Loft', clickId: '{1EACF1C9-689E-453D-9B5D-17EF40A9B612}' };
+const LOFT_DEV = { appId: 'chat.loft.Loft.dev', clickId: '{FA09F9BE-6DAD-4FBB-AD2A-AAE171099044}' };
+
+/** Windows 11. Screen sharing and Connected Apps are still to come (backlog.md). */
 export function createWindowsPlatform(): Platform {
+  // Both have to be set before the first window opens, which this is.
+  const me = app.isPackaged ? LOFT : LOFT_DEV;
+  // The Store gives its apps an id of its own, and notifications stop working with another.
+  if (!process.windowsStore) app.setAppUserModelId(me.appId);
+  app.setToastActivatorCLSID(me.clickId);
+
+  const helper = createHelper();
+  const autostart = process.windowsStore ? createStoreAutostart(helper) : createAutostart(app);
+  let toasts: Toasts | undefined;
+
   return {
     features: {
       windowButtons: true, placesWindows: true, trayStyles: false, launchers: false, connectedApps: false,
@@ -21,7 +44,7 @@ export function createWindowsPlatform(): Platform {
       onForgotten: () => {},
     },
 
-    autostart: createAutostart(app),
+    autostart,
 
     // Windows apps don't add their own Start menu entries for parts of themselves, and the
     // installer makes Loft's.
@@ -32,15 +55,21 @@ export function createWindowsPlatform(): Platform {
       ensureOwn: () => {},
     },
 
-    async prepareDesktop() {},
+    async prepareDesktop() {
+      helper.start();
+      await autostart.recheck();
+    },
 
     async startTray(deps) {
       return startTray(deps);
     },
 
     startNotifications: (deps) => createNotifications(deps, {
-      connect: () => Promise.reject(new Error('Loft does not send notifications on Windows yet')),
-      watchSystemDnd: () => ({ current: () => false, stop: () => {} }),
+      connect: async () => (toasts = createToasts(Notification)),
+      watchSystemDnd: (onChange) => {
+        helper.onDnd(onChange);
+        return { current: () => helper.dnd(), stop: () => helper.stop() };
+      },
     }),
 
     startStatusLine: () => undefined,
@@ -48,7 +77,10 @@ export function createWindowsPlatform(): Platform {
     // Chromium follows the Windows setting by itself, while Loft runs too.
     watchTheme: () => ({ stop: () => {} }),
 
-    async startRemoteControl() {
+    // Connected Apps will answer here. A click on an old notification is the same kind of
+    // thing: a request from outside, which may be what started Loft.
+    async startRemoteControl(deps) {
+      toasts?.onOldClick(deps.show);
       return { exportInstance: () => {}, unexportInstance: () => {}, announceMessagingEnabled: () => {} };
     },
 

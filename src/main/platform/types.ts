@@ -37,6 +37,9 @@ export interface Autostart {
   isEnabled(): boolean;
   /** Never rejects. Check `isEnabled()` afterwards: the system or the user may have refused. */
   sync(enabled: boolean): Promise<void>;
+  /** Look again, because the user can change it in the system's own settings. Resolves with
+   *  whether `isEnabled()` has a new answer. */
+  recheck(): Promise<boolean>;
   /** Where the user has to go when it is blocked. */
   fix(): AutostartFix;
   /** Remove entries from Loft versions that wrote one per service. Returns what went. */

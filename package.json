@@ -7,7 +7,7 @@
   "license": "GPL-3.0-or-later",
   "main": "dist/main/index.js",
   "scripts": {
-    "build": "tsc -p tsconfig.json && npm run check-renderer && npm run bundle-preload && npm run bundle-hub-preload && npm run bundle-rail-preload && npm run bundle-grid-preload && npm run bundle-renderer-scripts && npm run bundle-renderer && npm run copy-assets",
+    "build": "tsc -p tsconfig.json && npm run check-renderer && npm run bundle-preload && npm run bundle-hub-preload && npm run bundle-rail-preload && npm run bundle-grid-preload && npm run bundle-renderer-scripts && npm run bundle-renderer && npm run copy-assets && npm run build-helper",
     "check-renderer": "tsc -p tsconfig.renderer.json",
     "bundle-renderer-scripts": "node scripts/bundleRenderer.mjs",
     "bundle-preload": "esbuild src/preload/service.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/preload/service.js",
@@ -16,6 +16,7 @@
     "bundle-grid-preload": "esbuild src/preload/grid.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/preload/grid.js",
     "bundle-renderer": "vite build",
     "copy-assets": "node scripts/copyAssets.mjs",
+    "build-helper": "node scripts/buildHelper.mjs",
     "icons": "scripts/rasterize-icons.sh",
     "flatpak:dev": "node scripts/flatpakDevManifest.mjs",
     "start": "npm run build && node scripts/start.mjs",

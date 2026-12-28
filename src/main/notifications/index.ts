@@ -153,6 +153,7 @@ export async function createNotifications(
 
       try {
         const notifId = await server.notify({
+          service: id,
           appName: deps.displayName(id),
           appIcon: deps.serviceIconPath(id),
           summary: p.title,

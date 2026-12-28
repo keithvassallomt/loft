@@ -1,4 +1,6 @@
 export interface NotifyParams {
+  /** The account it came from. */
+  service: string;
   appName: string;
   appIcon: string;
   summary: string;

@@ -70,7 +70,6 @@ const getService = (id: string): ServiceInstance | undefined => resolveInstance(
 const listServices = (): ServiceInstance[] => listInstances(config);
 
 app.setName('Loft');
-app.setAppUserModelId('chat.loft.Loft');
 // No app menu — every Loft window is frameless now (the manager is a view inside the Loft
 // window, not its own decorated window), so the default Electron menu bar is just empty
 // chrome with nowhere to render.
@@ -999,6 +998,12 @@ function reconcileAutostart(): void {
   void platform.autostart.sync(wants)
     .then(() => notifyHub());
 }
+
+// The settings page may be saying that Loft isn't allowed to start at login. The user goes to
+// the system's settings to allow it and comes back here, where that has to be gone.
+app.on('browser-window-focus', () => {
+  void platform.autostart.recheck().then((changed) => { if (changed) notifyHub(); });
+});
 
 // `--service` names an ACCOUNT once it's installed, but the very first launch of a kind
 // nobody has added yet is exactly what placeService's implicit-Add (spec §6f) has to

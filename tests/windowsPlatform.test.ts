@@ -30,7 +30,7 @@ describe('start at login on Windows', () => {
       }),
       setLoginItemSettings: set,
     };
-    return { set, autostart: createAutostart(app) };
+    return { state, set, autostart: createAutostart(app) };
   }
 
   it('writes an entry that starts Loft in the tray, and removes it again', async () => {
@@ -48,6 +48,15 @@ describe('start at login on Windows', () => {
     expect(set).not.toHaveBeenCalled();
     expect(autostart.isEnabled()).toBe(false);
     expect(autostart.fix()).toBe('windows');
+  });
+
+  it('notices when the user allows it again in Windows', async () => {
+    const { state, autostart } = windows({ entry: true, refused: true });
+    expect(await autostart.recheck()).toBe(false);
+    expect(await autostart.recheck()).toBe(false);
+    state.refused = false;
+    expect(await autostart.recheck()).toBe(true);
+    expect(await autostart.recheck()).toBe(false);
   });
 
   it('writes nothing in a development run', async () => {

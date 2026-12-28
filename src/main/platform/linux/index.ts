@@ -63,6 +63,7 @@ export function createLinuxPlatform(): Platform {
     autostart: {
       isEnabled: () => isAutostartEnabled(),
       sync: (enabled) => syncAutostart(enabled, launcherOpts),
+      recheck: async () => false,
       fix: () => autostartFixFor(),
       removeLegacy: (ids) => removeLegacyAutostart(ids),
     },
