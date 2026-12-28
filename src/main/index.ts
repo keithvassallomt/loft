@@ -21,7 +21,7 @@ import type { RemoteControl, RemoteControlDeps } from './remoteControl';
 import { createConnectedApps } from './connectedApps';
 import { createMessaging, capabilitiesOf } from './messaging';
 import { createMessagingDriver } from './messagingDriver';
-import { REPLY_CHANNEL, type PageReply } from '../shared/messagingWire';
+import { CLEAR_CHANNEL, REPLY_CHANNEL, type PageReply } from '../shared/messagingWire';
 import { buildHubState } from './hubState';
 import { registerHubIpc } from './hubIpc';
 import { addInstance, adoptInstance, deleteRemovedPartitions, removeInstance } from './install';
@@ -1672,6 +1672,10 @@ if (isPrimaryInstance) {
     if (!reply || typeof reply !== 'object') return;
     const sw = findBySenderId(e.sender.id);
     if (sw) messagingDriver.reply(sw.def.id, reply);
+  });
+  ipcMain.handle(CLEAR_CHANNEL, (e, id?: unknown, from?: unknown) => {
+    const sw = findBySenderId(e.sender.id);
+    return !!sw && typeof id === 'number' && typeof from === 'number' && messagingDriver.clear(sw.def.id, id, from);
   });
 
   // A service's page cannot read some of its own saved data back: an IndexedDB value whose

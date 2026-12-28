@@ -66,8 +66,10 @@ async function waitUntilReady(doc: Document, win: ElementWindow, ctx: JobContext
   for (;;) {
     const client = clientOf(win);
     if (client?.isInitialSyncComplete()) return client;
-    // Asked second, because Element also uses this page to confirm a sign-in that did work.
-    if (!client && doc.querySelector('.mx_AuthPage')) {
+    // Element also uses this page to confirm a sign-in that did work. When the server ends a
+    // session but Element may keep its data, the client stays, and only this mark says so.
+    const ended = win.localStorage.getItem('mx_soft_logout') === 'true';
+    if ((!client || ended) && doc.querySelector('.mx_AuthPage')) {
       throw new PageError('NotSignedIn', 'Element is waiting for you to sign in.');
     }
     ctx.check();
@@ -247,6 +249,7 @@ export function elementPage(doc: Document, plainWindow: Window): MessagingPage {
       if (pendingIn(room).some((e) => e.status === 'not_sent')) {
         throw new PageError('Failed', "An earlier message in that chat wasn't sent, and Element is holding back new ones.");
       }
+      await ctx.clearToSend();
       lastCheck('Element', isConnected, ctx);
 
       const txnId = `loft${Date.now()}.${++sends}`;

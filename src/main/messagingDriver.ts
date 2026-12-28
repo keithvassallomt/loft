@@ -7,7 +7,11 @@ import { MessagingError, type MessagingDriver } from './messaging';
 export const CALL_LIMIT_MS = 30_000;
 /** Kept back from the page's share, so it can take text back out of a box and still answer. */
 export const PAGE_MARGIN_MS = 2_500;
-/** A page that is still loading has nobody listening, so a request is repeated until taken. */
+/**
+ * How often a request is repeated until it is answered. A page that is still loading has nobody
+ * listening, and one that has the request may hand over to another before it answers: a service
+ * that finds out it is signed out moves to its sign-in page.
+ */
 export const REPEAT_MS = 500;
 
 export interface DriverDeps {
@@ -26,6 +30,8 @@ export interface DriverDeps {
 export interface PageDriver extends MessagingDriver {
   /** An answer from the page of the service with this id. */
   reply(id: string, reply: PageReply): void;
+  /** A page of this service is ready to send the message of this request. May it? */
+  clear(id: string, requestId: number, from: number): boolean;
   /** Is a call running in this service? The liveness monitor must not reload it if so. */
   isActive(id: string): boolean;
   /** The service was unloaded, so nothing will answer the call running in it. */
@@ -34,7 +40,10 @@ export interface PageDriver extends MessagingDriver {
 
 interface Running {
   requestId: number;
-  taken(): void;
+  /** May this page send? Yes once per call, whichever page asks first. */
+  clear(from: number): boolean;
+  /** Once a page has been cleared, no other can say what became of the message. */
+  heeds(from: number): boolean;
   finish(outcome: { list?: ChatList } | MessagingError): void;
   /** The page will not answer any more. */
   lost(code: 'Timeout' | 'Failed', message: string): void;
@@ -55,7 +64,7 @@ export function createMessagingDriver(deps: DriverDeps): PageDriver {
       const { id } = account;
       const requestId = ++lastRequestId;
       let repeat: unknown;
-      let taken = false;
+      let sender: number | null = null;
       const finish: Running['finish'] = (outcome) => {
         if (running.get(id)?.requestId !== requestId) return;
         running.delete(id);
@@ -63,23 +72,31 @@ export function createMessagingDriver(deps: DriverDeps): PageDriver {
         deps.clearTimer(repeat);
         if (outcome instanceof MessagingError) reject(outcome); else resolve(outcome);
       };
-      // A page that took a send and then went quiet may have pressed the button first, and every
-      // code but this one promises that it didn't. A page that never took it can't have, and
-      // won't later: by the time it looks at the request, its deadline is past.
-      const lost: Running['lost'] = (code, message) => finish(job.op === 'send' && taken
+      // A page that was cleared and then went quiet may have pressed the button first, and every
+      // code but this one promises that it didn't. Without clearance none can have, and none will
+      // later: once the call is over the answer is no.
+      const lost: Running['lost'] = (code, message) => finish(sender !== null
         ? new MessagingError('Unconfirmed', 'Loft lost track of the message. It may have gone.')
         : new MessagingError(code, message));
       const timedOut = (): void => lost('Timeout', `${account.displayName} took too long.`);
       const limit = deps.setTimer(timedOut, Math.max(0, deadline - deps.now()));
       running.set(id, {
-        requestId, finish, lost, taken: () => { taken = true; deps.clearTimer(repeat); },
+        requestId, finish, lost,
+        clear: (from) => {
+          if (job.op !== 'send' || sender !== null) return false;
+          sender = from;
+          deps.clearTimer(repeat);
+          return true;
+        },
+        heeds: (from) => sender === null || sender === from,
       });
 
       const post = (): void => {
-        const pageDeadline = deadline - PAGE_MARGIN_MS;
-        if (deps.now() >= pageDeadline) { timedOut(); return; }
+        // On the clock as well as the timer, which Linux stops while the computer sleeps.
+        if (deps.now() >= deadline) { timedOut(); return; }
         repeat = deps.setTimer(post, REPEAT_MS);
-        deps.post(id, { id: requestId, job, deadline: pageDeadline });
+        const pageDeadline = deadline - PAGE_MARGIN_MS;
+        if (deps.now() < pageDeadline) deps.post(id, { id: requestId, job, deadline: pageDeadline });
       };
       try {
         deps.load(account);
@@ -125,10 +142,14 @@ export function createMessagingDriver(deps: DriverDeps): PageDriver {
 
     reply(id, reply) {
       const call = running.get(id);
-      if (!call || call.requestId !== reply.id) return; // late, or not ours
-      if (reply.kind === 'started') call.taken();
-      else if (reply.kind === 'done') call.finish({ list: reply.list });
+      if (!call || call.requestId !== reply.id || !call.heeds(reply.from)) return; // late, or not ours
+      if (reply.kind === 'done') call.finish({ list: reply.list });
       else call.finish(new MessagingError(reply.code, reply.message));
+    },
+
+    clear(id, requestId, from) {
+      const call = running.get(id);
+      return call?.requestId === requestId && call.clear(from);
     },
 
     isActive: (id) => running.has(id),

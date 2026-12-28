@@ -19,6 +19,12 @@ export interface JobContext {
   /** Milliseconds until the job has to be over. Zero or less once it should be. */
   timeLeft(): number;
   /**
+   * Ask Loft whether this page may send. It says yes to one page per message, so a message can't
+   * go twice when the service reloads halfway. Call it before the last check and the send, which
+   * have to follow each other without a wait. Throws on a no.
+   */
+  clearToSend(): Promise<void>;
+  /**
    * Run this once the job has been answered, and before the next one starts. For putting the
    * page back as it was, which must not hold up the answer or change it. It gets a few seconds
    * of its own, and its `check` throws as soon as the user has touched the page.
@@ -43,8 +49,8 @@ export interface MessagingPage {
   compose(key: string, text: string, ctx: JobContext): Promise<void>;
   /**
    * Send `text` as one message to the chat with this key. Resolves only once the page shows that
-   * the service itself accepted it. Presses send once at most, and after that throws nothing but
-   * `Unconfirmed`.
+   * the service itself accepted it. Asks `clearToSend` first, presses send once at most, and
+   * after that throws nothing but `Unconfirmed`.
    */
   send(key: string, text: string, ctx: JobContext): Promise<void>;
 }

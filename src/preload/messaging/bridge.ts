@@ -1,5 +1,5 @@
 import {
-  REPLY_CHANNEL, REQUEST_CHANNEL, type PageReply, type PageRequest,
+  CLEAR_CHANNEL, REPLY_CHANNEL, REQUEST_CHANNEL, type PageReply, type PageRequest,
 } from '../../shared/messagingWire';
 import type { FrameStandIn } from './frames';
 import { PageError, type JobContext, type MessagingPage } from './page';
@@ -17,6 +17,7 @@ export interface BridgeDeps {
   ipc: {
     on(channel: string, listener: (event: unknown, request?: PageRequest) => void): unknown;
     send(channel: string, reply: PageReply): void;
+    invoke(channel: string, id: number, from: number): Promise<unknown>;
   };
   win: Pick<Window, 'addEventListener'>;
   doc: Pick<Document, 'hasFocus'>;
@@ -28,6 +29,8 @@ export interface BridgeDeps {
 
 /** Carries out main's requests on the page, one at a time, and answers each exactly once. */
 export function startMessagingBridge(page: MessagingPage, deps: BridgeDeps): void {
+  /** Tells this page's answers from those of the page before or after it. */
+  const from = Math.random();
   let lastInput = -Infinity;
   // `isTrusted` separates the user's own hands from the clicks and keys Loft makes up.
   const noteInput = (e: Event): void => { if (e.isTrusted) lastInput = deps.now(); };
@@ -40,6 +43,7 @@ export function startMessagingBridge(page: MessagingPage, deps: BridgeDeps): voi
 
   const run = async (request: PageRequest, arrived: number, tidies: Tidy[]): Promise<PageReply> => {
     const { id, job, deadline } = request;
+    let cleared = false;
     const timeLeft = (): number => deadline - deps.now();
     const context = (minds: boolean): JobContext => ({
       sleep: deps.sleep,
@@ -48,11 +52,17 @@ export function startMessagingBridge(page: MessagingPage, deps: BridgeDeps): voi
         if (timeLeft() <= 0) throw new PageError('Timeout', 'Loft ran out of time.');
       },
       timeLeft,
+      clearToSend: async () => {
+        if (await deps.ipc.invoke(CLEAR_CHANNEL, id, from) !== true) {
+          throw new PageError('Timeout', 'Loft is no longer waiting for this message.');
+        }
+        cleared = true;
+      },
       afterwards: (tidy) => { tidies.push(tidy); },
     });
     try {
       // Reading the list changes nothing on the page, so it needn't wait for the user.
-      if (job.op === 'list') return { id, kind: 'done', list: await page.list(context(false)) };
+      if (job.op === 'list') return { id, from, kind: 'done', list: await page.list(context(false)) };
       const touches = job.op === 'compose' || page.sendTouchesPage;
       if (touches && deps.doc.hasFocus() && arrived - lastInput < RECENT_INPUT_MS) throw busy();
       const ctx = context(touches);
@@ -60,14 +70,14 @@ export function startMessagingBridge(page: MessagingPage, deps: BridgeDeps): voi
       // nothing went.
       ctx.check();
       await page[job.op](job.key, job.text, ctx);
-      return { id, kind: 'done' };
+      return { id, from, kind: 'done' };
     } catch (err) {
-      if (err instanceof PageError) return { id, kind: 'failed', code: err.code, message: err.message };
+      if (err instanceof PageError) return { id, from, kind: 'failed', code: err.code, message: err.message };
       console.error('Loft messaging: the page job broke off:', err);
-      return job.op === 'send'
+      return cleared
         // Nobody planned for this error, so nobody can say whether send had been pressed.
-        ? { id, kind: 'failed', code: 'Unconfirmed', message: 'Loft lost track of the message. It may have gone.' }
-        : { id, kind: 'failed', code: 'Failed', message: 'Something went wrong on the page.' };
+        ? { id, from, kind: 'failed', code: 'Unconfirmed', message: 'Loft lost track of the message. It may have gone.' }
+        : { id, from, kind: 'failed', code: 'Failed', message: 'Something went wrong on the page.' };
     }
   };
 
@@ -93,10 +103,8 @@ export function startMessagingBridge(page: MessagingPage, deps: BridgeDeps): voi
   let lastId = 0;
   let tail: Promise<void> = Promise.resolve();
   deps.ipc.on(REQUEST_CHANNEL, (_event, request) => {
-    if (!request) return;
-    // Main repeats a request until it hears it was taken, so the same one can arrive twice.
-    deps.ipc.send(REPLY_CHANNEL, { id: request.id, kind: 'started' });
-    if (request.id <= lastId) return;
+    // Main repeats a request until it is answered, so the same one arrives many times.
+    if (!request || request.id <= lastId) return;
     lastId = request.id;
     const arrived = deps.now();
     tail = tail.then(() => perform(request, arrived));

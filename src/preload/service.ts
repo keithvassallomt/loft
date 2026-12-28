@@ -39,7 +39,9 @@ if (serviceId) {
   // Finding a chat and writing a message for another program (main decides whether one may).
   // Here, ahead of the page's own scripts, because the frame stand-in has to be.
   const messagingPage = Object.hasOwn(MESSAGING_PAGES, serviceId) ? MESSAGING_PAGES[serviceId] : undefined;
-  if (messagingPage) {
+  // Not on the page Chromium shows when there is no network. It holds none of what a service's
+  // page does, so it would pass for one that is signed out. The next page gets the question.
+  if (messagingPage && window.location.protocol !== 'chrome-error:') {
     startMessagingBridge(messagingPage(document, window), {
       ipc: ipcRenderer,
       win: window,

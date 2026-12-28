@@ -421,6 +421,7 @@ export function telegramPage(doc: Document, plainWindow: Window): MessagingPage 
       await checkPostsAsSelf(chat, ctx);
       const isConnected = (): boolean | null => (win.navigator.onLine === false ? false : telegram.connected);
       await waitUntilConnected('Telegram', isConnected, ctx);
+      await ctx.clearToSend();
       // Here as well as below, so that a message with no chance of going never shows in the chat.
       lastCheck('Telegram', isConnected, ctx);
 

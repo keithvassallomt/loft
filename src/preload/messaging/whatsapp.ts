@@ -471,6 +471,8 @@ export function whatsappPage(doc: Document, win: Window): MessagingPage {
       await write(chat, key, text, ctx, async (box) => {
         for (let waited = 0; !sendButton(box) && waited < EDIT_MS; waited += POLL_MS) await ctx.sleep(POLL_MS);
 
+        await ctx.clearToSend();
+
         // From here to the click nothing waits, so nothing can change in between.
         lastCheck('WhatsApp', () => isConnected(w), ctx);
         stillOurs(box, key, text);

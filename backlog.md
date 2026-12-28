@@ -19,8 +19,8 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [x] Open a developer account
   - [x] Reserve the name, Loft Chat
   - [x] Decide the name shown in Windows: Loft
-  - [ ] Decide what to do about the services' logos inside Loft
-  - [ ] Decide what happens when Windows lets Loft start at login but no service is set to
+  - [x] Decide what to do about the services' logos inside Loft: keep them
+  - [x] Decide what happens when Windows lets Loft start at login but no service is set to: same as Linux
   - [ ] Build the package
   - [ ] List the services when right-clicking Loft on the taskbar
   - [ ] Build the package in the release workflow
@@ -39,7 +39,7 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
 
 ## Loft on macOS
 
-- [ ] Decide whether to pay for an Apple developer account
+- [x] Get an Apple developer account
 - [ ] Write the plan
 
 ## Notifications for incoming calls
@@ -50,7 +50,8 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
 - [ ] Make sure the ringtone can be heard
 - [ ] Decide whether a call gets through Do Not Disturb
 
-## Connected Apps: a signed-out Slack times out
+## Connected Apps: answer `NotSignedIn` in every service
 
-- [ ] Confirm the cause
-- [ ] Answer `NotSignedIn` instead of `Timeout`
+- [x] Confirm the cause
+- [x] Answer `NotSignedIn` instead of `Timeout`
+- [x] Send a message through each of the six services to check the change

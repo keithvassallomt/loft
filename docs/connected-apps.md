@@ -150,7 +150,8 @@ To run it in a web view of its own, Ari would have to provide:
 - **The page's own JavaScript world, before the page's scripts run.** Loft reads the page's own objects, listens to
   the worker Telegram starts first thing, and stands in for animation frames, which a hidden page never gets.
 - **Timers that run at full speed while hidden.** Loft turns off Chromium's background throttling.
-- **What `bridge.ts` is given:** a way to pass requests and answers, a clock and a sleep function.
+- **What `bridge.ts` is given:** a way to pass requests and answers, a yes or no to each send (one yes per message, however
+  often the page reloads), a clock and a sleep function.
 - **A Chromium-based view.** Nothing else has been tried.
 
 Electron does the rest: loading a sleeping service without showing it, and showing the window after `Compose`.
@@ -161,6 +162,8 @@ Electron does the rest: loading a sleeping service without showing it, and showi
 
 - **No windows, and focus stays put.** `Find` and `Send` show nothing, and both work in a Loft window that has never
   been on screen. We checked that for every kind, on Hyprland only.
+- **With no network, a service that is only starting gives `Timeout`,** because Loft can't tell whether the user is signed
+  in to it.
 - **Archived chats are never listed,** and don't make `complete` false.
 - **Woken services stay on.** If a call loads a sleeping service, its notifications and unread counts start too.
 - **Pairing doesn't stop everything.** A program running as the user outside any sandbox can already read Loft's

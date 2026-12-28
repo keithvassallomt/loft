@@ -432,6 +432,7 @@ export function slackPage(doc: Document, plainWindow: Window): MessagingPage {
 
     async send(key, text, ctx) {
       const login = await loginFor(key, ctx);
+      await ctx.clearToSend();
       lastCheck('Slack', () => win.navigator.onLine !== false, ctx);
 
       const id = win.crypto.randomUUID();
