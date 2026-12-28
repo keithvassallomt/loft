@@ -66,6 +66,7 @@ describe('clicks on Windows notifications', () => {
     static isSupported = () => Fake.supported;
     static handleActivation = (cb: (d: { arguments: string }) => void) => { Fake.activated = cb; };
     show = vi.fn();
+    close = vi.fn();
     constructor(readonly options: { id: string; toastXml: string }) { super(); Fake.all.push(this); }
     /** What Windows hands back with a click. */
     get launch() { return /launch="([^"]*)"/.exec(this.options.toastXml)![1].replaceAll('&amp;', '&'); }
@@ -111,6 +112,26 @@ describe('clicks on Windows notifications', () => {
   it('say so when Windows has no notifications to offer', () => {
     Fake.supported = false;
     expect(make).toThrow('not available');
+  });
+
+  it('work for a call, which stays up until it is taken down', async () => {
+    const toasts = make();
+    const clicked = vi.fn();
+    toasts.onActionDefault(clicked);
+    const first = await toasts.notify(message);
+    const call = await toasts.notify({ ...message, call: { urgent: true }, replaces: first });
+    const [before, now] = Fake.all;
+    expect(call).toBe(first);
+    expect(now.options.id).toBe(before.options.id);
+    expect(now.options.toastXml).toContain('scenario="incomingCall"');
+    // Without a button, Windows treats it like any other.
+    const button = /<action [^>]*arguments="([^"]*)"/.exec(now.options.toastXml)![1].replaceAll('&amp;', '&');
+    expect(button).toBe(now.launch);
+    before.emit('close', { reason: 'userCanceled' }); // the one that was replaced
+    toasts.close(call);
+    expect(now.close).toHaveBeenCalled();
+    toasts.close(call);
+    expect(now.close).toHaveBeenCalledTimes(1);
   });
 
   it('log a notification that Windows turned down', async () => {

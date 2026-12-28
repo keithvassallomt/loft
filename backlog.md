@@ -44,11 +44,12 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
 
 ## Notifications for incoming calls
 
-- [ ] Log what each of the six services does when a call comes in
-- [ ] Show a notification for an incoming call
-- [ ] Take it away when the call is answered or stops ringing
-- [ ] Make sure the ringtone can be heard
-- [ ] Decide whether a call gets through Do Not Disturb
+- [x] Log what each of the six services does when a call comes in
+- [x] Show a notification for an incoming call
+- [x] Take it away when the call is answered or stops ringing
+- [x] Make sure the ringtone can be heard
+- [x] Decide whether a call gets through Do Not Disturb: no
+- [x] Try a real call in each service
 
 ## Connected Apps: answer `NotSignedIn` in every service
 

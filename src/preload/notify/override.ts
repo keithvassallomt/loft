@@ -2,6 +2,8 @@ import { createNotifyRegistry } from './notifyRegistry';
 
 export interface OverrideNotice {
   title: string; body: string; icon: string; tag: string;
+  /** The page wants it to stay until the user does something with it. */
+  requireInteraction?: boolean;
   notifyId: number;
   /** Identifies the page life that minted `notifyId` (see `click`). */
   epoch: string;
@@ -31,6 +33,8 @@ interface Captured {
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export function installNotificationOverride(
   win: any, doc: any, onNotify: (n: OverrideNotice) => void,
+  /** The page closed one. Ours stays up for a message, but for a call it can mean that it's over. */
+  onClose?: (notifyId: number) => void,
 ): OverrideHandle {
   let hidden = false;
   const setHidden = (v: boolean): void => {
@@ -52,10 +56,14 @@ export function installNotificationOverride(
   // ids restart — this is what makes a pre-reload id fail to match instead of colliding.
   const epoch = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
+  // Made into real strings, as the browser's own Notification does. Messenger's text is an
+  // object that only looks like one, and Electron refuses to send that to the main process,
+  // so its calls were never announced (2026-12-28).
   const relay = (title: unknown, options: any, notifyId: number): void =>
     onNotify({
-      title: String(title ?? ''), body: options?.body ?? '',
-      icon: options?.icon ?? '', tag: options?.tag ?? '', notifyId, epoch,
+      title: String(title ?? ''), body: String(options?.body ?? ''),
+      icon: String(options?.icon ?? ''), tag: String(options?.tag ?? ''), notifyId, epoch,
+      ...(options?.requireInteraction === true ? { requireInteraction: true } : {}),
     });
 
   const Orig = win.Notification;
@@ -103,7 +111,7 @@ export function installNotificationOverride(
     // after showing it, or clear everything on visibilitychange, which our own
     // focus-before-click ordering fires. Evicting here would make the click that follows
     // find nothing. The registry's cap bounds lifetime instead.
-    self.close = (): void => { /* no-op: the banner is ours, not the page's */ };
+    self.close = (): void => { onClose?.(notifyId); /* the banner is ours, not the page's */ };
     return self;
   }
 

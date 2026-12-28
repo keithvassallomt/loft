@@ -2,14 +2,25 @@ import * as dbus from 'dbus-next';
 
 import { nextBackoff } from '../dbusRetry';
 import type { NotificationServer, NotifyParams } from '../../../notifications/types';
+import { LONGEST_RING_MS } from '../../../../shared/ringing';
 
 const BUS = 'org.freedesktop.Notifications';
 const PATH = '/org/freedesktop/Notifications';
 
+/**
+ * How long a call may stay up, should Loft not get to take it down. A real time and not 0 for
+ * "never": some desktops (Caelestia) take 0 to mean the usual few seconds. GNOME ignores the
+ * time, and keeps only what is urgent.
+ */
+const CALL_EXPIRES_MS = LONGEST_RING_MS + 5_000;
+const CRITICAL = 2;
+
 /** Build the `a{sv}` hints dict for `Notify`. Port of the `hints` map in notifications.rs. */
-export function buildHints(o: { imagePath?: string; desktopEntry: string }): Record<string, unknown> {
+export function buildHints(o: { imagePath?: string; desktopEntry: string; call?: { urgent: boolean } }): Record<string, unknown> {
   const hints: Record<string, unknown> = { 'desktop-entry': new dbus.Variant('s', o.desktopEntry) };
   if (o.imagePath) hints['image-path'] = new dbus.Variant('s', o.imagePath);
+  if (o.call) hints.category = new dbus.Variant('s', 'call.incoming');
+  if (o.call?.urgent) hints.urgency = new dbus.Variant('y', CRITICAL);
   return hints;
 }
 
@@ -20,13 +31,16 @@ export function buildNotifyArgs(p: {
   summary: string;
   body: string;
   hints: Record<string, unknown>;
+  replaces?: number;
+  call?: unknown;
 }): unknown[] {
-  return [p.appName, 0, p.appIcon, p.summary, p.body, ['default', 'Open'], p.hints, -1];
+  return [p.appName, p.replaces ?? 0, p.appIcon, p.summary, p.body, ['default', 'Open'], p.hints, p.call ? CALL_EXPIRES_MS : -1];
 }
 
 /** The only part of the notification server's interface this module uses. */
 export interface NotifyInterface {
   Notify(...a: unknown[]): Promise<number>;
+  CloseNotification(id: number): Promise<void>;
   on(ev: 'ActionInvoked', cb: (id: number, action: string) => void): void;
   on(ev: 'NotificationClosed', cb: (id: number, reason: number) => void): void;
 }
@@ -134,15 +148,21 @@ export function createNotificationServer(deps: NotificationServerDeps): Notifica
       // of the backoff for, and it covers a NameOwnerChanged we were not yet subscribed for.
       const i = iface ?? await bind();
       if (!i) throw new Error(`${BUS} is not available`);
-      const hints = buildHints({ imagePath: p.imagePath, desktopEntry: p.desktopEntry ?? 'chat.loft.Loft' });
+      const hints = buildHints({ imagePath: p.imagePath, desktopEntry: p.desktopEntry ?? 'chat.loft.Loft', call: p.call });
       const args = buildNotifyArgs({
         appName: p.appName,
         appIcon: p.appIcon,
         summary: p.summary,
         body: p.body,
         hints,
+        replaces: p.replaces,
+        call: p.call,
       });
       return i.Notify(...args);
+    },
+    close(id: number): void {
+      // Fails when the user was quicker, or the desktop took it down.
+      iface?.CloseNotification(id).catch(() => undefined);
     },
     onActionDefault(cb: (id: number) => void): void {
       actionCbs.push(cb);

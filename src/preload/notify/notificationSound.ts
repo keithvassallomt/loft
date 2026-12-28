@@ -22,6 +22,10 @@
 /** How recently a real user gesture counts a play() as user-initiated (voice message / video). */
 export const GESTURE_WINDOW_MS = 1000;
 
+/** The same for the tone you hear while you call somebody. It loops like a ringtone does, and only
+ *  starts once the service has reached the other side. */
+export const RINGBACK_WINDOW_MS = 10_000;
+
 export interface SoundState {
   /** Effective DND for this service (system || global || per-service). */
   dnd: boolean;
@@ -29,31 +33,41 @@ export interface SoundState {
   hidden: boolean;
   /** Milliseconds since the last real user gesture (Infinity if none yet). */
   msSinceGesture: number;
+  /** A ringtone that doesn't loop, so nothing about the sound itself tells (Slack, Talk). */
+  ringtone?: boolean;
 }
+
+/** A call rings whether or not its service is in front, but never through Do Not Disturb. */
+const mayRing = (s: SoundState): boolean => !s.dnd || s.msSinceGesture < RINGBACK_WINDOW_MS;
 
 /** A media element as far as the gate cares — kept minimal so it's unit-testable. */
 export interface MediaLike {
   muted: boolean;
   loop: boolean;
   srcObject: unknown;
+  tagName?: string;
 }
+
+/** One that loops is a picture that moves, not a ringtone. */
+const isVideo = (el: MediaLike): boolean => el.tagName === 'VIDEO';
 
 /**
  * Should this media `play()` be allowed to make sound?
  *
  * Everything that isn't an autoplayed notification ding is allowed: already-muted
- * elements (incl. muted autoplay videos), WebRTC streams (calls), looping media
- * (ringtones), and anything played right after a user gesture (voice messages,
- * clicked videos). What remains — a short, non-looping, un-muted sound that
- * autoplays with no user gesture — is a notification/UI sound, so it's gated by
+ * elements (incl. muted autoplay videos), WebRTC streams (calls), and anything played
+ * right after a user gesture (voice messages, clicked videos). Ringtones, which is what
+ * looping media is, have the rule above. What remains (a short, non-looping, un-muted sound that
+ * autoplays with no user gesture) is a notification/UI sound, so it's gated by
  * the SAME rule as the desktop banner: play only when Loft would notify anyway
  * (not DND and the window isn't focused+visible).
  */
 export function shouldAllowSound(el: MediaLike, s: SoundState): boolean {
   if (el.muted) return true;
   if (el.srcObject) return true;
-  if (el.loop) return true;
+  if (el.loop && isVideo(el)) return true;
   if (s.msSinceGesture < GESTURE_WINDOW_MS) return true;
+  if (el.loop || s.ringtone) return mayRing(s);
   return !s.dnd && s.hidden;
 }
 
@@ -83,12 +97,20 @@ export const MAX_DING_SECONDS = 10;
  * is a notification/UI sound, gated by the SAME rule as the desktop banner.
  */
 export function shouldAllowBufferSound(node: BufferSourceLike, s: SoundState): boolean {
-  if (node.loop) return true;
+  if (node.loop) return mayRing(s);
   // No buffer = nothing to hear; leave the page's own error path alone.
   const duration = node.buffer?.duration;
   if (duration === undefined || duration > MAX_DING_SECONDS) return true;
   if (s.msSinceGesture < GESTURE_WINDOW_MS) return true;
   return !s.dnd && s.hidden;
+}
+
+/** For telling calls apart (calls.ts). */
+export interface RingtoneHooks {
+  /** Is this sound a ringtone although it doesn't loop? */
+  isRingtone?(el: any): boolean;
+  /** One started, and can be heard. Returns what to call when it stops, or `failed` to play. */
+  onRingtone?(): (failed?: boolean) => void;
 }
 
 export interface SoundGate {
@@ -105,7 +127,10 @@ export interface SoundGate {
 export function installNotificationSoundGate(
   win: any,
   now: () => number = () => Date.now(),
+  hooks: RingtoneHooks = {},
 ): SoundGate {
+  /** How to silence each ringtone that is playing now. */
+  const ringing = new Set<() => void>();
   let dnd = false;
   let hidden = false;
   let lastGesture = -Infinity;
@@ -131,12 +156,36 @@ export function installNotificationSoundGate(
   if (MediaEl && MediaEl.prototype && typeof MediaEl.prototype.play === 'function') {
     const origPlay = MediaEl.prototype.play;
     MediaEl.prototype.play = function (this: MediaLike, ...args: any[]) {
-      const allow = shouldAllowSound(this, { dnd, hidden, msSinceGesture: now() - lastGesture });
+      const ringtone = !this.srcObject && !this.muted && !isVideo(this) && (this.loop || !!hooks.isRingtone?.(this));
+      const allow = shouldAllowSound(this, { dnd, hidden, msSinceGesture: now() - lastGesture, ringtone });
       // Swallow a gated ding: resolve like a successful (no-op) play so page code
       // that awaits play() doesn't error.
       if (!allow) return Promise.resolve();
-      return origPlay.apply(this, args);
+      const playing = origPlay.apply(this, args);
+      if (ringtone) followMedia(this, playing);
+      return playing;
     };
+  }
+
+  function followMedia(el: any, playing: any): void {
+    if (typeof el.addEventListener !== 'function') return;
+    const stopped = hooks.onRingtone?.();
+    let silenced = false;
+    const silence = (): void => { if (!el.muted) { el.muted = true; silenced = true; } };
+    ringing.add(silence);
+    const events = ['pause', 'ended', 'emptied'];
+    const over = (failed = false): void => {
+      for (const ev of events) el.removeEventListener(ev, check);
+      // Services keep the element for the next call.
+      ringing.delete(silence);
+      if (silenced) el.muted = false;
+      stopped?.(failed);
+    };
+    // The events come late, by which time the page may have started it again.
+    const check = (): void => { if (el.paused || el.ended) over(); };
+    for (const ev of events) el.addEventListener(ev, check);
+    // An AbortError is the page stopping it before it got to play.
+    playing?.catch?.((err: any) => over(err?.name !== 'AbortError'));
   }
 
   // The Web Audio path. Unlike play(), a gated start() must still HAPPEN: the page's own
@@ -152,15 +201,23 @@ export function installNotificationSoundGate(
     const origStart = BufferSource.prototype.start;
     BufferSource.prototype.start = function (this: BufferSourceLike, ...args: any[]) {
       const allow = shouldAllowBufferSound(this, { dnd, hidden, msSinceGesture: now() - lastGesture });
-      if (!allow) {
-        try { this.disconnect(); } catch { /* never connected — nothing to detach */ }
+      const detach = (): void => { try { this.disconnect(); } catch { /* never connected, so nothing to detach */ } };
+      if (!allow) detach();
+      else if (this.loop && typeof (this as any).addEventListener === 'function') {
+        const stopped = hooks.onRingtone?.();
+        ringing.add(detach);
+        (this as any).addEventListener('ended', () => { ringing.delete(detach); stopped?.(); }, { once: true });
       }
       return origStart.apply(this, args);
     };
   }
 
   return {
-    setDnd: (v: boolean) => { dnd = v; },
+    setDnd: (v: boolean) => {
+      dnd = v;
+      // Somebody who switches it on while a call rings means that call.
+      if (v) for (const silence of ringing) silence();
+    },
     setHidden: (v: boolean) => { hidden = v; },
   };
 }

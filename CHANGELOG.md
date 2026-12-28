@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Do Not Disturb now silences incoming calls as well.** Most ringtones used to play even with Loft's Do Not Disturb on. Now a call neither rings nor shows a notification, and switching Do Not Disturb on while a call is ringing stops it at once. The tone you hear while calling somebody else still plays.
+
 ### Fixed
 
+- **An incoming call now stays on screen until it stops ringing.** Loft showed a call from WhatsApp, Slack, Element or NextCloud Talk like any other message, so it was gone after a few seconds. The notification now stays until you answer, or the caller gives up, and clicking it takes you to the call. On GNOME, this needs Loft's extension if you use the Flatpak.
+- **Calls on Messenger and Telegram now show a notification.** They rang, but nothing on screen said who was calling, because Loft only announced new messages from these two.
+- **Slack and NextCloud Talk now ring when you have them open in front of you.** Loft took their ringtones for the sound of a new message, which it leaves out while you are looking at the service.
 - **Removing a service along with its login data now signs it out straight away.** Loft used to delete the files while it still had them open. If you added the service again without restarting Loft, you were still signed in with the old login, and if you signed in afresh, that new login was gone the next time Loft started. Loft now signs the service out as you remove it, and deletes its files the next time it starts.
 - **A connected app is now told when a service is waiting for you to sign in.** If you weren't signed in to Slack, an app such as Ari only heard after 30 seconds that Slack took too long, or even that your message might have gone when nothing had been sent. The same could happen with the other services if your login ended at the wrong moment, or with a NextCloud server that signs you in through another site. Loft now says that the service needs you to sign in, usually within a few seconds.
 - **A message from a connected app is no longer lost when the service reloads just before sending it.** Loft now sends it once the service is back, and never more than once.

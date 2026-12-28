@@ -74,7 +74,7 @@ export function createWindowsPlatform(): Platform {
       connect: async () => (toasts = createToasts(Notification)),
       watchSystemDnd: (onChange) => {
         helper.onDnd(onChange);
-        return { current: () => helper.dnd(), stop: () => helper.stop() };
+        return { current: () => helper.dnd(), known: () => true, stop: () => helper.stop() };
       },
     }),
 

@@ -2,6 +2,7 @@ import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { NotificationGate } from './gate';
 import { resolveAvatar, avatarCacheDir, type AvatarDeps } from './avatars';
+import { LONGEST_RING_MS } from '../../shared/ringing';
 import type { NotificationsBackend, NotificationServer, SystemDndWatcher } from './types';
 
 export interface NotifyPayload {
@@ -14,6 +15,18 @@ export interface NotifyPayload {
   notifyId?: number;
   /** The page life that minted `notifyId`; sent back so a pre-reload id cannot misroute. */
   epoch?: string;
+  /**
+   * An incoming call, which stays on screen until `callEnded`. The same notification may have
+   * been here before without this: a service can announce a call before it starts to ring.
+   */
+  call?: boolean;
+}
+
+interface Call {
+  service: string;
+  notifId?: number;
+  over: boolean;
+  limit?: ReturnType<typeof setTimeout>;
 }
 
 export interface NotificationsDeps {
@@ -30,6 +43,9 @@ export interface NotificationsDeps {
 
 export interface Notifications {
   handle(id: string, p: NotifyPayload): Promise<void>;
+  /** It stopped ringing: answered, declined or missed. Without `one`, all of this service's did,
+   *  because its page was loaded again. */
+  callEnded(id: string, one?: { notifyId: number; epoch: string }): void;
   setServiceDnd(id: string, v: boolean): void;
   setGlobalDnd(v: boolean): void;
   /** Is the user actually looking at this service — focused, visible AND the active tab?
@@ -83,10 +99,34 @@ export async function createNotifications(
   const PENDING_CAP = 200;
 
   const pending = new Map<number, { id: string; href?: string; notifyId?: number; epoch?: string }>();
+
+  /** The page's own name for a notification. */
+  const keyOf = (id: string, p: Pick<NotifyPayload, 'notifyId' | 'epoch'>): string => `${id} ${p.epoch} ${p.notifyId}`;
+  /** Calls ringing now. */
+  const calls = new Map<string, Call>();
+  /** Notifications on their way to the screen. */
+  const onTheWay = new Map<string, Promise<void>>();
+
+  const endCall = (key: string): void => {
+    const call = calls.get(key);
+    if (!call) return;
+    calls.delete(key);
+    clearTimeout(call.limit);
+    call.over = true;
+    if (call.notifId !== undefined) server?.close(call.notifId);
+  };
+  const endCalls = (which: (service: string) => boolean): void => {
+    for (const [key, call] of [...calls]) if (which(call.service)) endCall(key);
+  };
+  /** Somebody who switches Do Not Disturb on while a call rings means that call. */
+  const quietCalls = (): void => endCalls((service) => gate.effectiveDnd(service));
+
   server?.onActionDefault((notifId) => {
     const m = pending.get(notifId);
     if (!m) return;
     pending.delete(notifId);
+    // Not every desktop takes a notification down when it is clicked.
+    endCall(keyOf(m.id, m));
     deps.focusService(m.id);
     // Focus first: an app's own handler commonly calls window.focus() and should not race
     // ours. A notifyId means the page owns the routing; href is the DOM-scrape path.
@@ -96,6 +136,7 @@ export async function createNotifications(
 
   const pushDndToAll = (): void => {
     for (const id of knownIds) deps.pushDnd(id, gate.effectiveDnd(id));
+    quietCalls();
   };
 
   // The page is told it's "hidden" whenever it isn't focused+visible, so web apps
@@ -128,54 +169,87 @@ export async function createNotifications(
     console.error('Failed to watch system Do Not Disturb; assuming disabled:', err);
   }
 
+  /** Put it on screen. */
+  const show = async (id: string, p: NotifyPayload, call?: Call): Promise<void> => {
+    if (!server) return;
+
+    const avatarDeps: AvatarDeps = {
+      fetch: (u) => deps.sessionFetch(id, u),
+      statMtimeMs: (path) => {
+        try {
+          return statSync(path).mtimeMs;
+        } catch {
+          return null;
+        }
+      },
+      writeFile: (path, data) => {
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, data);
+      },
+      now: () => Date.now(),
+    };
+    const imagePath = await resolveAvatar(p.icon, avatarDeps, avatarCacheDir());
+
+    if (call?.over) return;
+    const same = call && [...pending].find(([, m]) => keyOf(m.id, m) === keyOf(id, p));
+
+    try {
+      const notifId = await server.notify({
+        service: id,
+        appName: deps.displayName(id),
+        appIcon: deps.serviceIconPath(id),
+        // Slack's huddles come without a title.
+        summary: p.title || deps.displayName(id),
+        body: p.body,
+        imagePath,
+        ...(call ? { call: { urgent: systemDndWatcher?.known() ?? false } } : {}),
+        ...(same ? { replaces: same[0] } : {}),
+      });
+      if (call) {
+        call.notifId = notifId;
+        if (call.over) server.close(notifId);
+      }
+      pending.set(notifId, { id, href: p.href, notifyId: p.notifyId, epoch: p.epoch });
+      // Map iterates in insertion order, so the first key is the oldest.
+      while (pending.size > PENDING_CAP) {
+        const oldest: number | undefined = pending.keys().next().value;
+        if (oldest === undefined) break;
+        pending.delete(oldest);
+      }
+    } catch (err) {
+      console.error('notify failed:', err);
+    }
+  };
+
   return {
     async handle(id, p) {
       knownIds.add(id);
       if (!gate.shouldNotify(id)) return;
-      if (!server) return;
-
-      const avatarDeps: AvatarDeps = {
-        fetch: (u) => deps.sessionFetch(id, u),
-        statMtimeMs: (path) => {
-          try {
-            return statSync(path).mtimeMs;
-          } catch {
-            return null;
-          }
-        },
-        writeFile: (path, data) => {
-          mkdirSync(dirname(path), { recursive: true });
-          writeFileSync(path, data);
-        },
-        now: () => Date.now(),
-      };
-      const imagePath = await resolveAvatar(p.icon, avatarDeps, avatarCacheDir());
-
-      try {
-        const notifId = await server.notify({
-          service: id,
-          appName: deps.displayName(id),
-          appIcon: deps.serviceIconPath(id),
-          summary: p.title,
-          body: p.body,
-          imagePath,
-        });
-        pending.set(notifId, { id, href: p.href, notifyId: p.notifyId, epoch: p.epoch });
-        // Map iterates in insertion order, so the first key is the oldest.
-        while (pending.size > PENDING_CAP) {
-          const oldest: number | undefined = pending.keys().next().value;
-          if (oldest === undefined) break;
-          pending.delete(oldest);
-        }
-      } catch (err) {
-        console.error('notify failed:', err);
+      const key = p.notifyId === undefined ? undefined : keyOf(id, p);
+      if (key === undefined) return show(id, p);
+      if (!p.call) {
+        const shown = show(id, p).finally(() => onTheWay.delete(key));
+        onTheWay.set(key, shown);
+        return shown;
       }
+      // The page says when it stops ringing, but a page can crash.
+      const call: Call = { service: id, over: false, limit: setTimeout(() => endCall(key), LONGEST_RING_MS) };
+      endCall(key);
+      calls.set(key, call);
+      await onTheWay.get(key);
+      return show(id, p, call);
+    },
+
+    callEnded(id, one) {
+      if (one) endCall(keyOf(id, one));
+      else endCalls((service) => service === id);
     },
 
     setServiceDnd(id, v) {
       knownIds.add(id);
       gate.setServiceDnd(id, v);
       deps.pushDnd(id, gate.effectiveDnd(id));
+      quietCalls();
     },
 
     setGlobalDnd(v) {
@@ -215,6 +289,7 @@ export async function createNotifications(
     },
 
     close() {
+      endCalls(() => true);
       systemDndWatcher?.stop();
       systemDndWatcher = undefined; // idempotent: both shutdown routes can fire
     },

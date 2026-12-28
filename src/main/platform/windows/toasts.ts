@@ -30,6 +30,8 @@ export function xmlText(text: string, bytes = Infinity): string {
  *
  * It makes no sound. The services play their own, as they do on Linux, and only where the user
  * has left that switched on.
+ *
+ * A call stays on screen until it is taken down, which Windows does only for one with a button.
  */
 export function toastXml(p: NotifyParams, tag: string): string {
   // Comes back with the click. `type` and `tag` are for Electron, which uses them to find the
@@ -39,12 +41,14 @@ export function toastXml(p: NotifyParams, tag: string): string {
     ? `<image placement="appLogoOverride" hint-crop="circle" src="${xmlText(pathToFileURL(p.imagePath).href)}"/>`
     : `<image placement="appLogoOverride" src="${xmlText(pathToFileURL(p.appIcon).href)}"/>`;
   return [
-    `<toast launch="${xmlText(launch)}"><visual><binding template="ToastGeneric">`,
+    `<toast launch="${xmlText(launch)}"${p.call ? ' scenario="incomingCall"' : ''}><visual><binding template="ToastGeneric">`,
     `<text>${xmlText(p.summary || p.appName, TITLE)}</text>`,
     p.body ? `<text>${xmlText(p.body, BODY)}</text>` : '',
     `<text placement="attribution">${xmlText(p.appName, TITLE)}</text>`,
     picture,
-    '</binding></visual><audio silent="true"/></toast>',
+    '</binding></visual><audio silent="true"/>',
+    p.call ? `<actions><action content="Open" activationType="foreground" arguments="${xmlText(launch)}"/></actions>` : '',
+    '</toast>',
   ].join('');
 }
 
@@ -81,19 +85,28 @@ export function createToasts(Notification: typeof ElectronNotification): Toasts 
 
   return {
     async notify(p) {
-      const tag = randomUUID();
-      const id = ++lastId;
+      // Windows puts a notification in the place of the one with the same tag.
+      const [replaced] = [...shown].find(([, known]) => known.id === p.replaces) ?? [];
+      const tag = replaced ?? randomUUID();
+      const id = replaced === undefined ? ++lastId : p.replaces!;
       const toast = new Notification({ id: tag, toastXml: toastXml(p, tag) });
       toast.on('click', () => click(tag));
-      toast.on('close', (e) => { if (e.reason === 'userCanceled') shown.delete(tag); });
+      const forget = (): void => { if (shown.get(tag)?.toast === toast) shown.delete(tag); };
+      toast.on('close', (e) => { if (e.reason === 'userCanceled') forget(); });
       toast.on('failed', (_e, error) => {
-        shown.delete(tag);
+        forget();
         console.error('Windows did not show a notification:', error);
       });
       shown.set(tag, { id, toast });
       if (shown.size > REMEMBERED) shown.delete(shown.keys().next().value!);
       toast.show();
       return id;
+    },
+    close(id) {
+      const [tag, known] = [...shown].find(([, k]) => k.id === id) ?? [];
+      if (tag === undefined) return;
+      shown.delete(tag);
+      known!.toast.close();
     },
     onActionDefault: (cb) => { clickCbs.push(cb); },
     onOldClick(open) {

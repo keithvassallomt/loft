@@ -303,9 +303,12 @@ export function watchSystemDnd(
   onChange: (dnd: boolean) => void,
   deps: SystemDndDeps = defaultSystemDndDeps(process.env),
 ): SystemDndWatcher {
-  let dnd = deps.current() ?? false;
+  const now = deps.current();
+  let known = now !== null;
+  let dnd = now ?? false;
   const w = deps.watch((next) => {
+    known = true;
     if (next !== dnd) { dnd = next; onChange(next); }
   });
-  return { current: () => dnd, stop: () => w.stop() };
+  return { current: () => dnd, known: () => known, stop: () => w.stop() };
 }

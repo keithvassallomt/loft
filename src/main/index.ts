@@ -1708,10 +1708,16 @@ if (isPrimaryInstance) {
       .catch((err) => { console.error(`Storage: clearing ${id}'s IndexedDB failed:`, err); flag(); });
   });
 
-  ipcMain.on('service:notify', (e, p?: { title?: string; body?: string; icon?: string; href?: string; notifyId?: number; epoch?: string }) => {
+  ipcMain.on('service:notify', (e, p?: { title?: string; body?: string; icon?: string; href?: string; notifyId?: number; epoch?: string; call?: boolean }) => {
     const sw = findBySenderId(e.sender.id);
     if (!sw || !p || typeof p.title !== 'string' || typeof p.body !== 'string') return;
-    void notifications?.handle(sw.def.id, { title: p.title, body: p.body, icon: p.icon, href: p.href, notifyId: p.notifyId, epoch: p.epoch });
+    void notifications?.handle(sw.def.id, { title: p.title, body: p.body, icon: p.icon, href: p.href, notifyId: p.notifyId, epoch: p.epoch, call: p.call === true });
+  });
+  ipcMain.on('service:call-ended', (e, p?: { notifyId?: unknown; epoch?: unknown }) => {
+    const sw = findBySenderId(e.sender.id);
+    if (!sw) return;
+    if (!p) notifications?.callEnded(sw.def.id);
+    else if (typeof p.notifyId === 'number' && typeof p.epoch === 'string') notifications?.callEnded(sw.def.id, { notifyId: p.notifyId, epoch: p.epoch });
   });
 
   // Which conversation each loaded service currently has open, pushed by its preload. This

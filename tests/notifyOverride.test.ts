@@ -52,6 +52,23 @@ describe('installNotificationOverride', () => {
     );
   });
 
+  // What Facebook hands over: `fbt` text is an object with a toString. Electron can't send
+  // one to the main process, so passing it on as it is loses the whole notification.
+  it('turns text that is an object into plain text, as the browser does', () => {
+    const { win, doc } = fakeEnv();
+    const onNotify = vi.fn();
+    installNotificationOverride(win, doc, onNotify);
+    const text = (s: string) => ({ toString: () => s, notPlain: () => {} });
+    new win.Notification(text('Incoming video chat'), {
+      body: text('Ann is calling you'), icon: text('https://x/a.png'), tag: text('t1'),
+    });
+    const sent = onNotify.mock.calls[0][0];
+    expect(sent).toMatchObject({
+      title: 'Incoming video chat', body: 'Ann is calling you', icon: 'https://x/a.png', tag: 't1',
+    });
+    expect(() => structuredClone(sent)).not.toThrow();
+  });
+
   it('setHidden flips the page visibility and fires visibilitychange', () => {
     const { win, doc } = fakeEnv();
     const h = installNotificationOverride(win, doc, vi.fn());

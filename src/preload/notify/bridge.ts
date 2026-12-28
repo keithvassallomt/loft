@@ -6,6 +6,9 @@ import { MessengerNotifier, type NotifyPayload } from './messenger';
 import { TelegramNotifier } from './telegram';
 import { installNotificationSoundGate } from './notificationSound';
 import { navigateAction } from './navigate';
+import { createCallTracker, SILENT_MS } from './calls';
+import { ASK_EVERY_MS, canAskAboutCalls, roomCalling, stillRings } from './talkCalls';
+import { LONGEST_RING_MS } from '../../shared/ringing';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface BridgeDeps {
@@ -23,6 +26,12 @@ const CONVERSATION_INTERVAL_MS = 10_000;
 const SLACK_AVATAR_SCAN_DELAY_MS = 3000;
 const BODY_POLL_MS = 500;
 
+/** The ringtones that don't loop. Slack's is known by the invitation it has just drawn. */
+const isRingtone: Record<string, (el: any, doc: Document) => boolean> = {
+  slack: (_el, doc) => doc.querySelector('[data-qa="huddle_invite_join"]') !== null,
+  talk: (el) => /\/notifications\/img\/talk\.\w+$/.test(String(el.currentSrc || el.src || '').split('?')[0]),
+};
+
 // Populated by the Slack avatar MutationObserver below and consulted from
 // handleNotice() so a notification whose own icon is empty can still be
 // matched to a sender's avatar scraped from the sidebar/message list.
@@ -38,15 +47,46 @@ const slackCache = new Map<string, string>();
 export function startNotifyBridge(serviceId: string, deps: BridgeDeps): void {
   const { ipc, win, doc } = deps;
 
-  const overrideHandle = installNotificationOverride(win, doc, (n) => { void handleNotice(n); });
+  const calls = createCallTracker(serviceId, {
+    started: (n) => { void relay(n, true); },
+    ended: (n) => ipc.send('service:call-ended', { notifyId: n.notifyId, epoch: n.epoch }),
+    now: () => Date.now(),
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
+  });
+
+  // A call that the page before this one announced can't be answered from its notification.
+  ipc.send('service:call-ended');
+
+  const overrideHandle = installNotificationOverride(win, doc, (n) => {
+    if (calls.notice(n)) return;
+    void relay(n, false);
+    if (serviceId === 'talk') void followTalkCall(n);
+  }, (notifyId) => calls.closed(notifyId));
 
   // Gate the web app's OWN notification ding (played in-page, whether through an
   // <audio> element like Messenger's or through Web Audio like Element's) by the
-  // same DND + focus rule as the banner. Calls, ringtones, and user-initiated
-  // media are left alone (see notificationSound.ts).
-  const soundGate = installNotificationSoundGate(win);
+  // same DND + focus rule as the banner. Ringtones follow DND only, and calls and
+  // user-initiated media are left alone (see notificationSound.ts).
+  const soundGate = installNotificationSoundGate(win, undefined, {
+    isRingtone: (el) => isRingtone[serviceId]?.(el, doc) ?? false,
+    // Talk's says nothing about how long the call rings.
+    onRingtone: () => (serviceId === 'talk' ? () => {} : calls.ringtone()),
+  });
 
-  async function handleNotice(n: OverrideNotice): Promise<void> {
+  async function followTalkCall(n: OverrideNotice): Promise<void> {
+    const room = await roomCalling(win, n.tag);
+    if (room === null) return;
+    const canAsk = canAskAboutCalls(win);
+    calls.begin(n, canAsk ? LONGEST_RING_MS : SILENT_MS);
+    while (canAsk && calls.isRinging(n)) {
+      if (!await stillRings(win, room)) calls.finish(n);
+      else await new Promise((r) => { setTimeout(r, ASK_EVERY_MS); });
+    }
+  }
+
+  /** `call` when it rings. The same notification can come by twice, first as a message. */
+  async function relay(n: OverrideNotice, call: boolean): Promise<void> {
     // Messenger/Telegram: the DOM-scrape scanner (startConversationScanner
     // below) is the sole authoritative `service:notify` source for these two
     // services, matching the old extension (which suppressed their native
@@ -55,12 +95,14 @@ export function startNotifyBridge(serviceId: string, deps: BridgeDeps): void {
     // call above) purely for its suppression side effect (SilentNotification
     // keeps the page from showing its own native notification) and so
     // DND/visibility overrides keep working; it must not also relay to IPC or
-    // every Messenger/Telegram message would notify twice.
-    if (serviceId === 'messenger' || serviceId === 'telegram') return;
+    // every Messenger/Telegram message would notify twice. A call is not an unread
+    // chat, so the scanner never sees one.
+    if (!call && (serviceId === 'messenger' || serviceId === 'telegram')) return;
 
     let icon: string;
     if (serviceId === 'slack') {
-      icon = n.icon || findSlackAvatar(doc, slackCache, n.title, n.tag);
+      const caller = call ? doc.querySelector<HTMLImageElement>('.p-huddle_invite__content img')?.src : '';
+      icon = n.icon || caller || findSlackAvatar(doc, slackCache, n.title, n.tag);
     } else if (serviceId === 'talk') {
       icon = resolveIconUrl(pickTalkAvatarSrc(doc, n.title) || n.icon, win.location.href);
     } else if (serviceId === 'element') {
@@ -75,10 +117,13 @@ export function startNotifyBridge(serviceId: string, deps: BridgeDeps): void {
     } else {
       icon = n.icon.startsWith('blob:') ? await blobToDataUri(n.icon) : resolveIconUrl(n.icon, win.location.href);
     }
+    // Fetching the picture took time, and what is true of the call can have changed.
+    if (call ? !calls.isRinging(n) : calls.isCall(n)) return;
     // notifyId, not href: these services give no conversation id, so the click is routed by
     // replaying it into the app's own handler rather than by navigating to a URL.
     ipc.send('service:notify', {
       title: n.title, body: n.body, icon, href: '', notifyId: n.notifyId, epoch: n.epoch,
+      ...(call ? { call } : {}),
     });
   }
 

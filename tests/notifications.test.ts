@@ -18,16 +18,19 @@ vi.mock('../src/main/platform/linux/notifications/systemDnd', () => ({
 
 import { startNotifications } from '../src/main/platform/linux/notifications';
 
-function makeFakeServer(): NotificationServer & { notifyCalls: NotifyParams[]; fireAction(id: number): void } {
+function makeFakeServer(): NotificationServer & { notifyCalls: NotifyParams[]; closed: number[]; fireAction(id: number): void } {
   const notifyCalls: NotifyParams[] = [];
   let actionCb: ((id: number) => void) | undefined;
   let nextId = 1;
+  const closed: number[] = [];
   return {
     notifyCalls,
+    closed,
     async notify(p: NotifyParams) {
       notifyCalls.push(p);
-      return nextId++;
+      return p.replaces ?? nextId++;
     },
+    close: (id) => { closed.push(id); },
     onActionDefault(cb: (id: number) => void) {
       actionCb = cb;
     },
@@ -68,7 +71,7 @@ function makeDeps(): NotificationsDeps & {
 
 beforeEach(() => {
   connectNotificationServerMock.mockReset();
-  watchSystemDndMock.mockReset().mockReturnValue({ current: () => false, stop: () => {} });
+  watchSystemDndMock.mockReset().mockReturnValue({ current: () => false, known: () => true, stop: () => {} });
 });
 
 describe('startNotifications', () => {
@@ -79,7 +82,7 @@ describe('startNotifications', () => {
     // the app's flatpak instance never exits; GNOME then treats Loft as still running and
     // ACTIVATES it instead of launching, and clicking the icon does nothing at all.
     const stop = vi.fn();
-    watchSystemDndMock.mockReturnValue({ current: () => false, stop });
+    watchSystemDndMock.mockReturnValue({ current: () => false, known: () => true, stop });
     connectNotificationServerMock.mockResolvedValue(makeFakeServer());
 
     const n = await startNotifications(makeDeps());
@@ -98,7 +101,7 @@ describe('startNotifications', () => {
     const failed = await startNotifications(makeDeps());
     expect(() => { failed.close(); failed.close(); }).not.toThrow();
 
-    watchSystemDndMock.mockReset().mockReturnValue({ current: () => false, stop });
+    watchSystemDndMock.mockReset().mockReturnValue({ current: () => false, known: () => true, stop });
     connectNotificationServerMock.mockResolvedValue(makeFakeServer());
     const ok = await startNotifications(makeDeps());
     ok.close();
@@ -288,5 +291,80 @@ describe('startNotifications', () => {
     expect(deps.focusCalls).toEqual(['slack']);
     expect(deps.clickCalls).toEqual([]);
     expect(deps.navigateCalls).toEqual([]);
+  });
+});
+
+describe('incoming calls', () => {
+  const call = { title: 'Ann', body: 'is calling', notifyId: 5, epoch: 'e', call: true };
+  const start = async () => {
+    const server = makeFakeServer();
+    connectNotificationServerMock.mockResolvedValue(server);
+    const deps = makeDeps();
+    return { server, deps, n: await startNotifications(deps) };
+  };
+
+  it('stay up until they stop ringing', async () => {
+    const { server, n } = await start();
+    await n.handle('slack', call);
+    expect(server.notifyCalls[0]).toMatchObject({ summary: 'Ann', call: { urgent: true } });
+    n.callEnded('whatsapp', { notifyId: 5, epoch: 'e' });
+    n.callEnded('slack', { notifyId: 5, epoch: 'earlier page' });
+    expect(server.closed).toEqual([]);
+    n.callEnded('slack', { notifyId: 5, epoch: 'e' });
+    n.callEnded('slack', { notifyId: 5, epoch: 'e' });
+    expect(server.closed).toEqual([1]);
+  });
+
+  it('take the place of the same notification from before it rang', async () => {
+    const { server, n } = await start();
+    const { call: _, ...message } = call;
+    await n.handle('element', { ...message, notifyId: 4 });
+    // Not waited for: the ringtone can start while the first one is still on its way.
+    void n.handle('element', message);
+    await n.handle('element', call);
+    expect(server.notifyCalls.map((p) => [p.replaces, !!p.call])).toEqual([[undefined, false], [undefined, false], [2, true]]);
+  });
+
+  it('are not shown when they stopped before they got that far', async () => {
+    const { server, deps, n } = await start();
+    let picture = (): void => {};
+    deps.sessionFetch = () => new Promise((r) => { picture = () => r({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) }); });
+    const shown = n.handle('messenger', { ...call, icon: 'https://x.test/a.png' });
+    await Promise.resolve();
+    n.callEnded('messenger', { notifyId: 5, epoch: 'e' });
+    picture();
+    await shown;
+    expect(server.notifyCalls).toEqual([]);
+  });
+
+  it('are taken down by Do Not Disturb, a click, a new page, and at the latest after two minutes', async () => {
+    vi.useFakeTimers();
+    try {
+      const { server, deps, n } = await start();
+      const ring = (notifyId: number) => n.handle('slack', { ...call, notifyId });
+      await ring(1);
+      n.setServiceDnd('whatsapp', true);
+      expect(server.closed).toEqual([]);
+      n.setServiceDnd('slack', true);
+      expect(server.closed).toEqual([1]);
+      await ring(2);
+      expect(server.notifyCalls).toHaveLength(1); // still on Do Not Disturb
+      n.setServiceDnd('slack', false);
+      await ring(3);
+      n.setGlobalDnd(true);
+      n.setGlobalDnd(false);
+      await ring(4);
+      server.fireAction(3);
+      expect(deps.clickCalls).toEqual([['slack', 4, 'e']]);
+      await ring(5);
+      n.callEnded('slack');
+      await ring(6);
+      vi.advanceTimersByTime(119_999);
+      expect(server.closed).toEqual([1, 2, 3, 4]);
+      vi.advanceTimersByTime(1);
+      expect(server.closed).toEqual([1, 2, 3, 4, 5]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

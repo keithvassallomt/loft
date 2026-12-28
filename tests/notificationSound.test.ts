@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   shouldAllowSound, shouldAllowBufferSound, installNotificationSoundGate,
-  GESTURE_WINDOW_MS, MAX_DING_SECONDS, type MediaLike, type BufferSourceLike,
+  GESTURE_WINDOW_MS, MAX_DING_SECONDS, RINGBACK_WINDOW_MS, type MediaLike, type BufferSourceLike,
 } from '../src/preload/notify/notificationSound';
 
 const audio = (over: Partial<MediaLike> = {}): MediaLike => ({ muted: false, loop: false, srcObject: null, ...over });
@@ -19,8 +19,19 @@ describe('shouldAllowSound', () => {
     const gated = { dnd: true, hidden: false, msSinceGesture: Infinity }; // would otherwise be blocked
     expect(shouldAllowSound(audio({ muted: true }), gated)).toBe(true); // already silent (incl. muted autoplay video)
     expect(shouldAllowSound(audio({ srcObject: {} }), gated)).toBe(true); // WebRTC call stream
-    expect(shouldAllowSound(audio({ loop: true }), gated)).toBe(true); // ringtone / looping media
+    expect(shouldAllowSound(audio({ loop: true, tagName: 'VIDEO' }), gated)).toBe(true); // ringtone / looping media
     expect(shouldAllowSound(audio(), { ...gated, msSinceGesture: GESTURE_WINDOW_MS - 1 })).toBe(true); // user-initiated
+  });
+
+  it('lets a ringtone ring wherever the user is looking, but not through Do Not Disturb', () => {
+    for (const ring of [{ el: audio({ loop: true }) }, { el: audio(), ringtone: true }]) {
+      const may = (over: object) => shouldAllowSound(ring.el, { dnd: false, hidden: false, msSinceGesture: Infinity, ringtone: ring.ringtone, ...over });
+      expect(may({})).toBe(true);
+      expect(may({ hidden: true })).toBe(true);
+      expect(may({ dnd: true, hidden: true })).toBe(false);
+      // The tone while calling somebody loops too, and starts a moment after the click.
+      expect(may({ dnd: true, msSinceGesture: RINGBACK_WINDOW_MS - 1 })).toBe(true);
+    }
   });
 
   it('treats a play just past the gesture window as autoplay', () => {
@@ -119,7 +130,10 @@ describe('shouldAllowBufferSound', () => {
 
   it('always allows what is not a ding', () => {
     const gated = { dnd: true, hidden: false, msSinceGesture: Infinity };
-    expect(shouldAllowBufferSound(bufferSource({ loop: true }), gated)).toBe(true); // ringtone
+    const ring = bufferSource({ loop: true });
+    expect(shouldAllowBufferSound(ring, { ...gated, dnd: false })).toBe(true);
+    expect(shouldAllowBufferSound(ring, gated)).toBe(false);
+    expect(shouldAllowBufferSound(ring, { ...gated, msSinceGesture: RINGBACK_WINDOW_MS - 1 })).toBe(true);
     expect(shouldAllowBufferSound(bufferSource({ buffer: null }), gated)).toBe(true); // nothing to hear
     // Longer than any ding = content (a voice message), whose decode can outlast the gesture window.
     const long = { duration: MAX_DING_SECONDS + 1 };
@@ -167,10 +181,10 @@ describe('installNotificationSoundGate — Web Audio path', () => {
     expect(silenced.disconnected).toBe(1);
   });
 
-  it('leaves a ringtone connected under DND', () => {
+  it('leaves a ringtone connected while its service is in front', () => {
     const { win, AudioBufferSourceNode } = fakeWin();
     const gate = installNotificationSoundGate(win, () => 10_000);
-    gate.setDnd(true); gate.setHidden(false);
+    gate.setDnd(false); gate.setHidden(false);
 
     const ring = new AudioBufferSourceNode();
     ring.loop = true;

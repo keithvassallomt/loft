@@ -12,6 +12,22 @@ describe('buildHints', () => {
   });
 });
 
+describe('a call', () => {
+  it('stays up for a set time, since some desktops take "never" for the usual few seconds', () => {
+    const call = { urgent: true };
+    const args = buildNotifyArgs({ appName: 'a', appIcon: 'b', summary: 'c', body: 'd', hints: {}, replaces: 9, call });
+    expect(args[1]).toBe(9);
+    expect(args[7]).toBeGreaterThan(120_000);
+  });
+
+  it('is urgent only when Loft would know about Do Not Disturb, which urgent ones ignore', () => {
+    const hints = (urgent: boolean) => buildHints({ desktopEntry: 'x', call: { urgent } }) as Record<string, { value: unknown }>;
+    expect(hints(true).urgency.value).toBe(2);
+    expect(hints(false).urgency).toBeUndefined();
+    expect(hints(false).category.value).toBe('call.incoming');
+  });
+});
+
 describe('buildNotifyArgs', () => {
   it('matches the notifications.rs Notify shape', () => {
     const hints = buildHints({ desktopEntry: 'chat.loft.Loft' });
@@ -150,6 +166,16 @@ describe('createNotificationServer', () => {
 
     for (const cb of iface.handlers.ActionInvoked) (cb as (id: number, a: string) => void)(7, 'default');
     expect(clicks).toEqual([7]);
+  });
+
+  it('takes a notification down, and does not mind when it is already gone', async () => {
+    const iface = { ...makeIface(), CloseNotification: vi.fn().mockRejectedValue(new Error('no such id')) };
+    const h = harness(vi.fn().mockResolvedValue(iface));
+    const server = createNotificationServer(h.deps);
+    server.close(3); // before there is a server to ask
+    await server.notify({ service: 's', appName: 'a', appIcon: '', summary: 's', body: '' });
+    server.close(7);
+    expect(iface.CloseNotification.mock.calls).toEqual([[7]]);
   });
 
   it('routes only the default action', async () => {
