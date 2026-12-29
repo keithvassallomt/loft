@@ -51,12 +51,32 @@ mac:
   # Chromium's 220 language files. The signature of the framework they are in covers them, and
   # signing each one as well took minutes.
   signIgnore: \.pak$
+  # Needs the Apple account, so only the workflow does it (.github/workflows/macos.yml).
   notarize: false
   extendInfo:
     NSCameraUsageDescription: So that others can see you in video calls.
     NSMicrophoneUsageDescription: So that others can hear you in calls and voice messages.
     NSAudioCaptureUsageDescription: So that others in a call can hear the sound of what you share.
     NSFocusStatusUsageDescription: So that chats and calls make no sound while a Focus is on.
+# The disk image that Loft comes in on a Mac. Its picture shows Loft flying to the Applications folder
+# and is drawn by scripts/rasterize-icons.sh, with the same two places in it. Finder writes the names
+# in black on any picture, so it is bright there.
+dmg:
+  title: ${productName} ${version}
+  background: build/dmg/background.png
+  iconSize: 128
+  iconTextSize: 13
+  contents:
+    - x: 180
+      y: 205
+      type: file
+    - x: 480
+      y: 205
+      type: link
+      path: /Applications
+  sign: true
+  # For programs that update themselves, which Loft doesn't.
+  writeUpdateInfo: false
 win:
   target:
     - target: appx

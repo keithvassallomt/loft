@@ -299,9 +299,11 @@ The other way to get Loft on Windows is **the installer on GitHub** (`nsis` in `
 - **Uninstalling asks whether to delete the logins and settings**, and removes the registry entries that Loft and Electron made while running. The script repeats their names from the code, so `tests/windowsInstaller.test.ts` compares them.
 - It adds an `App Paths` entry, so `loft.exe` works from the Run box or `ShellExecute`, but not by name alone in a terminal, as the Store's does.
 
-**A new version is announced only there** (`src/main/updates.ts`), because a store or a package manager does it everywhere else. `Platform.downloadEnding` switches it on. Loft asks GitHub once a day for the latest release, and shows a green arrow in the rail and a line on the About page if that has a file for this system. It never downloads anything.
+On a Mac, Loft comes as **a DMG on GitHub** (`mac` and `dmg` in `electron-builder.yml`), for Apple silicon. `.github/workflows/macos.yml` signs it and has Apple notarize it, first the app and then the DMG around it, and `docs/macos-signing.md` says what that takes. The provisioning profile in `build/` belongs to one certificate. The picture in the DMG's window (`assets/dmg`, `npm run icons`) shows a pigeon flying from Loft to the Applications folder, so it has to match the places in `electron-builder.yml`.
 
-**The installer is signed with a certificate from Certum** (`docs/windows-signing.md`), which stays in Certum's cloud. Signing takes Certum's own program and a code from a phone. `scripts/signInToCertum.mjs` makes that code itself on GitHub's machine, with an option of the program that is in no manual (`/autologin`), so its version is fixed. `.github/workflows/windows.yml` does it all, for a release or started by hand, and then it publishes nothing. **A release without the secrets fails**, and only the step that signs in may see them.
+**A new version is announced only in these two, the installer and the DMG** (`src/main/updates.ts`), because a store or a package manager does it everywhere else. `Platform.downloadEnding` switches it on. Loft asks GitHub once a day for the latest release, and shows a green arrow in the rail and a line on the About page if that has a file for this system. It never downloads anything.
+
+**The installer is to be signed with a certificate from Certum** (`docs/windows-signing.md`), which stays in Certum's cloud. Until Keith has it, releases go out unsigned. Signing takes Certum's own program and a code from a phone. `scripts/signInToCertum.mjs` makes that code itself on GitHub's machine, with an option of the program that is in no manual (`/autologin`), so its version is fixed. `.github/workflows/windows.yml` does it all, for a release or started by hand, and then it publishes nothing. **Only the step that signs in may see the secrets**, and with only one of the two it fails.
 
 ## Testing
 
@@ -370,7 +372,7 @@ npm run icons
 
 # Packaging (heavier; only for distribution or packaged-behavior verification)
 npm run dist                 # electron-builder: deb/rpm/AppImage
-npm run dist:mac             # on a Mac: a signed DMG. Not over SSH, where the key is locked
+npm run dist:mac             # on a Mac: a signed DMG, not notarized. Not over SSH, where the key is locked
 npm run dist:store           # on Windows, with Rust: the package for the Microsoft Store
 # The committed chat.loft.Loft.yml is what FriendlyHub gets: its app source is `type: git`
 # pinned to the release tag, so it does NOT see working-tree changes. Generate the dev

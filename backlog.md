@@ -59,11 +59,13 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
 - [/] Stage 3: Calls and screen sharing
   - [ ] Move to Electron 46
 - [x] Stage 4: Connected Apps
-- [ ] Stage 5: DMG on GitHub
+- [/] Stage 5: DMG on GitHub
   - [x] Create the signing certificate
-  - [ ] Give the release workflow the certificate
-  - [ ] Build, sign and notarize the DMG in the release workflow
-  - [ ] Show an update notice with a download link
+  - [/] A picture for the DMG's window
+  - [/] Build, sign and notarize the DMG in the release workflow
+  - [x] Give the release workflow the certificate
+  - [/] Try the workflow without a release
+  - [/] Show an update notice with a download link
   - [ ] Release it
 - [ ] Stage 6: Mac App Store
   - [ ] Get Loft and Connected Apps working in Apple's sandbox

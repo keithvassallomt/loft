@@ -7,8 +7,8 @@ permissions:
   contents: write
 jobs:
   build:
-    # Publishes everything at once, so a release never appears without its installer for Windows.
-    needs: windows
+    # Publishes everything at once, so a release never appears without its files for Windows and Macs.
+    needs: [windows, macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -88,6 +88,10 @@ jobs:
         with:
           name: Loft installer for Windows
           path: windows
+      - uses: actions/download-artifact@v8
+        with:
+          name: Loft for Macs
+          path: macos
 
       - name: Publish release
         uses: softprops/action-gh-release@v3
@@ -102,8 +106,13 @@ jobs:
             dist-electron/*.AppImage
             Loft.flatpak
             windows/*.exe
+            macos/*.dmg
 
   windows:
     uses: ./.github/workflows/windows.yml
     # For the certificate. Without this, the environment's secrets arrive empty.
+    secrets: inherit
+
+  macos:
+    uses: ./.github/workflows/macos.yml
     secrets: inherit

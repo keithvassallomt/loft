@@ -40,19 +40,17 @@ describe('whether to sign', () => {
   const both = { CERTUM_USERNAME: 'somebody@example.com', CERTUM_OTP_URI: QR };
 
   it('signs whenever it can', () => {
-    expect(whatToDo({ ...both, GITHUB_REF_TYPE: 'tag' })).toBe('sign');
-    expect(whatToDo({ ...both, GITHUB_REF_TYPE: 'branch' })).toBe('sign');
+    expect(whatToDo(both)).toBe('sign');
   });
 
-  it('never lets a release out unsigned, but a test build', () => {
+  it('goes without as long as there is no certificate', () => {
     // GitHub passes a secret that doesn't exist as an empty text.
-    expect(whatToDo({ CERTUM_USERNAME: '', CERTUM_OTP_URI: '', GITHUB_REF_TYPE: 'tag' })).toBe('refuse');
-    expect(whatToDo({ CERTUM_USERNAME: '', CERTUM_OTP_URI: '', GITHUB_REF_TYPE: 'branch' })).toBe('skip');
+    expect(whatToDo({ CERTUM_USERNAME: '', CERTUM_OTP_URI: '' })).toBe('skip');
   });
 
   it('takes half a setup for a mistake', () => {
-    expect(whatToDo({ ...both, CERTUM_OTP_URI: '', GITHUB_REF_TYPE: 'branch' })).toBe('refuse');
-    expect(whatToDo({ ...both, CERTUM_USERNAME: '', GITHUB_REF_TYPE: 'branch' })).toBe('refuse');
+    expect(whatToDo({ ...both, CERTUM_OTP_URI: '' })).toBe('refuse');
+    expect(whatToDo({ ...both, CERTUM_USERNAME: '' })).toBe('refuse');
   });
 });
 
@@ -88,7 +86,7 @@ describe('the workflow for Windows', () => {
   it('is part of a release, which waits for it', () => {
     const release = read('.github/workflows/release.yml');
     expect(release).toMatch(/uses: \.\/\.github\/workflows\/windows\.yml\n(?: +#.*\n)* +secrets: inherit/);
-    expect(release).toContain('needs: windows');
+    expect(release).toMatch(/needs: \[.*windows.*\]/);
   });
 
   it('can be started by hand without publishing anything', () => {

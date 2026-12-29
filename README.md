@@ -84,6 +84,14 @@ npm run dist:win
 npm run dist:store
 ```
 
+On a Mac with Apple silicon and Apple's command line tools (`xcode-select --install`), build the DMG with:
+
+```sh
+npm run dist:mac
+```
+
+It signs with the certificate that is in the keychain and doesn't notarize. To sign with a certificate of your own, first take out `provisioningProfile` in `electron-builder.yml`, and in `build/entitlements.mac.plist` everything under the comment about Focus.
+
 To build a local Flatpak bundle from the from-source manifest at the repo root:
 
 ```sh
@@ -107,10 +115,10 @@ Releases are built by [`.github/workflows/release.yml`](.github/workflows/releas
 
    `tests/flatpakManifest.test.ts` fails unless `package.json`, the manifest's tag and the newest metainfo `<release>` all name the same version, so run `npm test` before committing. `generated-sources.json` (the Flatpak's offline npm sources) only needs regenerating with `flatpak-node-generator` when dependencies in `package-lock.json` change. A version bump alone does not count.
 2. Push the commit, then create an annotated tag and push it: `git tag -a vX.Y.Z -m "vX.Y.Z"` and `git push origin vX.Y.Z`.
-3. GitHub Actions checks out the tag, runs the test/typecheck suite, builds the DEB/RPM/AppImage packages (`electron-builder`) and the Flatpak bundle (`flatpak-builder`, from the committed offline sources), lifts the `## [X.Y.Z]` changelog section into the release notes (`scripts/changelogSection.mjs`), and publishes them to a GitHub Release for that tag, together with the installer for Windows. That one is built and signed by [`windows.yml`](.github/workflows/windows.yml), and [`docs/windows-signing.md`](docs/windows-signing.md) says how the signing is set up. Without it, a release fails. The release-notes step runs only after every package is built, so if the section is still headed `[Unreleased]` the run fails at the very end, on a tag that is already pushed. Check the rename before tagging.
+3. GitHub Actions checks out the tag, runs the test/typecheck suite, builds the DEB/RPM/AppImage packages (`electron-builder`) and the Flatpak bundle (`flatpak-builder`, from the committed offline sources), lifts the `## [X.Y.Z]` changelog section into the release notes (`scripts/changelogSection.mjs`), and publishes them to a GitHub Release for that tag, together with the installer for Windows and the DMG for Macs. Those come from [`windows.yml`](.github/workflows/windows.yml) and [`macos.yml`](.github/workflows/macos.yml). How the signing is set up is in [`docs/windows-signing.md`](docs/windows-signing.md) and [`docs/macos-signing.md`](docs/macos-signing.md). Without a certificate, the installer for Windows goes out unsigned, but a release without a signed and notarized DMG fails. The release-notes step runs only after every package is built, so if the section is still headed `[Unreleased]` the run fails at the very end, on a tag that is already pushed. Check the rename before tagging.
 4. Submit the Flatpak to FriendlyHub by hand. Upload **three** files, all taken from the tagged commit so they cannot disagree: `chat.loft.Loft.yml`, its companion `generated-sources.json`, and `data/chat.loft.Loft.metainfo.xml`. The builder has nothing but the first two, which is why the manifest's app source is `type: git` pinned to the tag. The metainfo is easy to forget because the manifest never references it, but FriendlyHub takes the store listing and the published version from it. [`flatpak/README.md`](flatpak/README.md#friendlyhub-upload) has a snippet that pulls all three out of the tag.
 
-A manual `workflow_dispatch` run (no tag) builds the same artifacts as a rolling **prerelease**, skipping the strict AppStream validation gate. It is useful for a preview build without cutting a real version. To try only the Windows part, start `windows.yml` instead, which publishes nothing.
+A manual `workflow_dispatch` run (no tag) builds the same artifacts as a rolling **prerelease**, skipping the strict AppStream validation gate. It is useful for a preview build without cutting a real version. To try only the Windows or the Mac part, start `windows.yml` or `macos.yml` instead, which publish nothing.
 
 ## Usage
 

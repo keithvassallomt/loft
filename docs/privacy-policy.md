@@ -35,7 +35,7 @@ All of it is in your own user folder, and Loft sends none of it to me.
 - **The services you add,** as described above.
 - **Google,** which hosts the word lists for the spelling checker. Loft may download the one for your language, and
   Google then sees your IP address and that language. What you type is checked on your computer.
-- **GitHub, if you used the installer for Windows from there.** Loft then asks once a day whether there is a newer
+- **GitHub, if you got Loft for Windows or for the Mac from there.** Loft then asks once a day whether there is a newer
   version, and GitHub sees your IP address. It never installs one by itself. You can switch this off in Loft's settings.
 - **Other apps, only if you allow it.** With Connected Apps, an app you approve can see the names of your accounts and
   chats, with details such as a username, and write or send messages in them. This is off until you switch it on, and
@@ -47,7 +47,8 @@ All of it is in your own user folder, and Loft sends none of it to me.
 
 - Removing a service in Loft's settings lets you delete its login data too.
 - If you installed Loft from the Microsoft Store, uninstalling it deletes everything it kept on your computer.
-  If you used the installer from GitHub, uninstalling asks whether to delete your logins and settings too.
+  If you used the installer from GitHub, uninstalling asks whether to delete your logins and settings too. On a Mac they
+  stay when you move Loft to the Trash. To delete them, remove your services in Loft first, along with their login data.
 - For what a service itself knows about you, use that service's own settings or contact them.
 
 ## Questions

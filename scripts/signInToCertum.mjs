@@ -26,10 +26,10 @@ const VERSION = '9.4.3.90';
 const INSTALLER = `https://files.certum.eu/software/SimplySignDesktop/Windows/${VERSION}/SimplySignDesktop-${VERSION}-64-bit-en.msi`;
 const INSTALLER_SHA256 = 'ce2b38ef0124a574bc08e5558726099caac79a7c58b8d3d712f629371fe1bcb7';
 
-/** A release has to be signed. A test build may go without, but half a setup is a mistake. */
-export function whatToDo({ CERTUM_USERNAME: user, CERTUM_OTP_URI: key, GITHUB_REF_TYPE: ref }) {
+/** Without a certificate Loft goes out unsigned, but half a setup is a mistake. */
+export function whatToDo({ CERTUM_USERNAME: user, CERTUM_OTP_URI: key }) {
   if (user?.trim() && key?.trim()) return 'sign';
-  return ref === 'tag' || user?.trim() || key?.trim() ? 'refuse' : 'skip';
+  return user?.trim() || key?.trim() ? 'refuse' : 'skip';
 }
 
 /** Reads the text of the QR code, `otpauth://totp/…?secret=…`. */
@@ -130,7 +130,7 @@ async function signIn(program, user, key) {
 
 async function main() {
   const todo = whatToDo(process.env);
-  if (todo === 'refuse') throw new Error('A release has to be signed. CERTUM_USERNAME and CERTUM_OTP_URI are both needed, in the environment "signing".');
+  if (todo === 'refuse') throw new Error('Only one of CERTUM_USERNAME and CERTUM_OTP_URI is set in the environment "signing". Signing needs both.');
   if (todo === 'skip') {
     console.log('::warning::CERTUM_USERNAME and CERTUM_OTP_URI are not set, so the installer will not be signed.');
     return;

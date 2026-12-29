@@ -51,7 +51,7 @@ export function createMacosPlatform(): Platform {
     features: {
       windowButtons: 'system', placesWindows: true, trayStyles: false, launchers: false,
     },
-    downloadEnding: undefined,
+    downloadEnding: app.isPackaged && !process.mas ? '.dmg' : undefined,
 
     setAppMenu(actions) {
       Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate(actions)));

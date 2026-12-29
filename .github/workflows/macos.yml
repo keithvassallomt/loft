@@ -1,0 +1,76 @@
+# The DMG for Macs with Apple silicon, signed and notarized. The release workflow uses this, and it
+# can be started by hand to try it: it publishes nothing. How the signing is set up is in
+# docs/macos-signing.md.
+name: macos
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    # Apple mostly answers within minutes, but doesn't promise to.
+    timeout-minutes: 60
+    # Holds what is needed to sign as Keith, and gives it only to main and to release tags.
+    environment:
+      name: signing
+      deployment: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      # The tests are left to the release workflow, which runs them on Linux.
+      - name: Build Loft
+        run: |
+          npm run build
+          node scripts/buildHelper.mjs --required
+
+      # Only now, when the code of most of the packages above has run. No other step gets the secrets.
+      #
+      # Apple checks two things: Loft, and then the DMG with Loft in it. Each gets Apple's answer
+      # attached, so that a Mac without a network can open the DMG and start Loft.
+      - name: Build, sign and notarize the DMG
+        run: |
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret for $name is missing, and macOS doesn't open Loft unsigned. See docs/macos-signing.md."
+              exit 1
+            fi
+          done
+          npx electron-builder --mac dmg --publish never --config.forceCodeSigning=true --config.mac.notarize=true
+          dmg=$(ls dist-electron/*.dmg)
+          xcrun notarytool submit "$dmg" --wait --no-progress \
+            --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID"
+          xcrun stapler staple "$dmg"
+        env:
+          CSC_LINK: ${{ secrets.APPLE_CERTIFICATE }}
+          CSC_KEY_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          # Not a secret: every signed app shows it.
+          APPLE_TEAM_ID: W4SF9AYV8T
+
+      # Not with `spctl`, which accepts everything on a machine where Gatekeeper is switched off.
+      - name: Check the DMG
+        run: |
+          dmg=$(ls dist-electron/*.dmg)
+          disk="$RUNNER_TEMP/loft"
+          app="$disk/Loft.app"
+          codesign --verify --strict --check-notarization -R=notarized --verbose "$dmg"
+          xcrun stapler validate "$dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$disk" "$dmg"
+          codesign --verify --deep --strict --check-notarization -R=notarized --verbose "$app"
+          xcrun stapler validate "$app"
+          # Without it, Loft doesn't notice a Focus.
+          test -f "$app/Contents/Resources/app.asar.unpacked/dist/native/loft-focus.node"
+          # macOS doesn't start an app that has rights its profile doesn't allow.
+          "$app/Contents/MacOS/Loft" --quit
+          hdiutil detach "$disk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Loft for Macs
+          path: dist-electron/*.dmg
+          if-no-files-found: error

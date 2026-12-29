@@ -6,6 +6,8 @@ Certum keeps the certificate in its own cloud. To use it, somebody signs in to C
 
 Certum doesn't document this. It works because SimplySign Desktop has an option called `/autologin`, which no manual mentions. The script therefore installs one fixed version of the program. If Certum ever stops this from working, the release fails before anything is published, and the installer has to be signed by hand.
 
+Until there is a certificate, releases go out with an unsigned installer, and Windows says "Unknown publisher".
+
 ## Setting it up
 
 1. Order "Open Source Code Signing in the Cloud" and go through the [identity check](https://support.certum.eu/en/code-signing-required-documents/).
@@ -23,7 +25,7 @@ Certum doesn't document this. It works because SimplySign Desktop has an option 
 ## What the workflow does
 
 - With both secrets, it signs `Loft.exe`, `loft-helper.exe`, the uninstaller and the installer, and fails if any of that goes wrong.
-- Without them, a release fails. A build started by hand goes on and leaves the installer unsigned, with a warning.
+- Without them, it leaves the installer unsigned and says so in a warning, in a release too. With only one of them, it fails.
 - When the certificate has less than 30 days left, it says so in a warning.
 
 The certificate lasts about a year. A renewed one in the same SimplySign account is picked up by itself.

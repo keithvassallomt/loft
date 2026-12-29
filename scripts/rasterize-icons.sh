@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Rasterise the icon variants, and Loft's own icons for the Mac and the Microsoft Store, to the PNGs
-# that are needed.
+# Rasterise the icon variants, Loft's own icons for the Mac and the Microsoft Store, and the picture in
+# the DMG's window, to the PNGs that are needed.
 #
 # .desktop Icon=, the SNI tray pixmap and org.freedesktop.Notifications all want a real
 # PNG on disk, and Electron's nativeImage cannot load SVG — so this runs at build time
@@ -35,6 +35,18 @@ magick -background none "$root/assets/icons/mac-plate.svg" \
      \( +clone -background black -shadow 55x16+0+14 \) +swap -background none -layers merge +repage \) \
   -gravity center -geometry +0+6 -composite -depth 8 "$root/build/icon-mac.png"
 echo "Rasterised the Mac icons"
+
+# The picture in the DMG's window, at the two sizes that a Mac wants. Finder cuts off as much of the
+# bottom as its title bar is high, about 30 pixels, so the sky is moved up by that.
+mkdir -p "$root/build/dmg"
+for scale in 1 2; do
+  size="$(( 660 * scale ))x$(( 438 * scale ))"
+  magick "$root/assets/dmg/sky.webp" -resize "$(( 660 * scale ))x" -gravity north -crop "$size+0+0" +repage \
+    -virtual-pixel edge -distort SRT "0,$(( 30 * scale )) 1 0 0,0" \
+    \( -background none -density $(( 96 * scale )) "$root/assets/dmg/flight.svg" -resize "$size!" \) -composite \
+    -depth 8 -strip "$root/build/dmg/background$([ $scale = 1 ] || echo @2x).png"
+done
+echo "Rasterised the picture for the DMG"
 
 # The pictures in the Microsoft Store package. Windows picks a file by what its name says after the
 # first dot. Start, the taskbar and search use the "targetsize" ones, at exactly these sizes. It wants
