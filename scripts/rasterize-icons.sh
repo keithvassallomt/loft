@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Rasterise the icon variants, and Loft's own icons for the Mac, to the PNGs that are needed.
+# Rasterise the icon variants, and Loft's own icons for the Mac and the Microsoft Store, to the PNGs
+# that are needed.
 #
 # .desktop Icon=, the SNI tray pixmap and org.freedesktop.Notifications all want a real
 # PNG on disk, and Electron's nativeImage cannot load SVG — so this runs at build time
@@ -34,3 +35,28 @@ magick -background none "$root/assets/icons/mac-plate.svg" \
      \( +clone -background black -shadow 55x16+0+14 \) +swap -background none -layers merge +repage \) \
   -gravity center -geometry +0+6 -composite -depth 8 "$root/build/icon-mac.png"
 echo "Rasterised the Mac icons"
+
+# The pictures in the Microsoft Store package. Windows picks a file by what its name says after the
+# first dot. Start, the taskbar and search use the "targetsize" ones, at exactly these sizes. It wants
+# each of them three times, plain, for dark and for light, and draws a plate behind the icon if the
+# last two are missing.
+store="$root/build/appx"
+mkdir -p "$store"
+rm -f "$store"/*.png
+picture() { # width, height, size of the logo in it, file
+  magick -background none -density 768 "$root/assets/icons/loft.svg" -resize "$3x$3" \
+    -gravity center -extent "$1x$2" -depth 8 -strip "$store/$4.png"
+}
+for size in 16 20 24 30 32 36 40 48 60 64 72 80 96 256; do
+  picture $size $size $size "Square44x44Logo.targetsize-$size"
+  cp "$store/Square44x44Logo.targetsize-$size.png" "$store/Square44x44Logo.targetsize-${size}_altform-unplated.png"
+  cp "$store/Square44x44Logo.targetsize-$size.png" "$store/Square44x44Logo.targetsize-${size}_altform-lightunplated.png"
+done
+for scale in 100 200 400; do
+  px() { echo $(( $1 * scale / 100 )); }
+  picture "$(px 44)" "$(px 44)" "$(px 40)" "Square44x44Logo.scale-$scale"
+  picture "$(px 50)" "$(px 50)" "$(px 50)" "StoreLogo.scale-$scale"
+  picture "$(px 150)" "$(px 150)" "$(px 90)" "Square150x150Logo.scale-$scale"
+  picture "$(px 310)" "$(px 150)" "$(px 90)" "Wide310x150Logo.scale-$scale"
+done
+echo "Rasterised $(ls -1 "$store"/*.png | wc -l) pictures for the Microsoft Store package"

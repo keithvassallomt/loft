@@ -77,6 +77,12 @@ To build the DEB/RPM/AppImage packages:
 npm run dist
 ```
 
+To build the package for the Microsoft Store, on Windows with [Rust](https://rustup.rs) installed:
+
+```sh
+npm run dist:store
+```
+
 To build a local Flatpak bundle from the from-source manifest at the repo root:
 
 ```sh

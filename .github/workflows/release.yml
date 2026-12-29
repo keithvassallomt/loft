@@ -94,3 +94,24 @@ jobs:
             dist-electron/*.rpm
             dist-electron/*.AppImage
             Loft.flatpak
+
+  # The package for the Microsoft Store. It is kept with the run and never put on the release page:
+  # only the Store signs it, and Windows doesn't install it before that. It goes to Partner Center by
+  # hand. The tests are left to the job above, as they need Linux.
+  store:
+    runs-on: windows-2025
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Build the package
+        run: npm run dist:store
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Loft for the Microsoft Store
+          path: dist-electron/*.appx
+          if-no-files-found: error

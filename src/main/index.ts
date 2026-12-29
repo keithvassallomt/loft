@@ -25,6 +25,7 @@ import { CLEAR_CHANNEL, REPLY_CHANNEL, type PageReply } from '../shared/messagin
 import { buildHubState } from './hubState';
 import { registerHubIpc } from './hubIpc';
 import { addInstance, adoptInstance, deleteRemovedPartitions, removeInstance } from './install';
+import { AVATAR_KEEP_MS, deleteAvatars } from './notifications/avatars';
 import { findAdoptable, serverUrlFromCookieHosts, type AdoptCandidate } from './adopt';
 import { wantsAutostart } from './autostart';
 import { reconcileServiceLaunchers } from './launchers';
@@ -1603,6 +1604,8 @@ if (isPrimaryInstance) {
         // Signs the account out now; its folder goes at the next start.
         session.fromPartition(`persist:${id}`).clearData()
           .catch((err) => console.error(`Failed to clear ${id}'s login data:`, err));
+        // The other services' pictures go too, and come back with their next notification.
+        deleteAvatars(Infinity);
       }
       remoteControl?.unexportInstance(inst);
       tray?.removeService(id);
@@ -2185,6 +2188,10 @@ if (isPrimaryInstance) {
     } catch (err) {
       console.error('Failed to start tray:', err);
     }
+
+    const deleteOldAvatars = (): void => deleteAvatars(Date.now() - AVATAR_KEEP_MS);
+    deleteOldAvatars();
+    setInterval(deleteOldAvatars, 3_600_000).unref();
 
     // Desktop notification delivery + DND gating (Stage 3b).
     try {

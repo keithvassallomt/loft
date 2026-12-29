@@ -15,18 +15,18 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
 - [x] Stage 3: Notifications, Do Not Disturb and start at login
 - [x] Stage 4: Screen sharing
 - [x] Stage 5: Connected Apps
-- [ ] Stage 6: Microsoft Store
+- [/] Stage 6: Microsoft Store
   - [x] Open a developer account
   - [x] Reserve the name, Loft Chat
   - [x] Decide the name shown in Windows: Loft
   - [x] Decide what to do about the services' logos inside Loft: keep them
   - [x] Decide what happens when Windows lets Loft start at login but no service is set to: same as Linux
-  - [ ] Build the package
-  - [ ] List the services when right-clicking Loft on the taskbar
-  - [ ] Build the package in the release workflow
-  - [ ] Test the package on the VM, including start at login
-  - [ ] Write the privacy policy
-  - [ ] Prepare demo logins for the reviewer
+  - [x] Build the package
+  - [x] List the services when right-clicking Loft on the taskbar
+  - [/] Build the package in the release workflow
+  - [x] Test the package on the VM, including start at login
+  - [x] Write the privacy policy
+  - [/] Prepare demo logins for the reviewer
   - [ ] Write the listing
   - [ ] Submit
 - [ ] Stage 7: Installer on GitHub
@@ -69,6 +69,10 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [ ] Build the package in the release workflow
   - [ ] Write the listing and prepare demo logins
   - [ ] Submit
+
+## README
+
+- [ ] Update, since it's no longer linux only.
 
 ## Notifications for incoming calls
 

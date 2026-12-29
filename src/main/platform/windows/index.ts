@@ -4,6 +4,7 @@ import { createNotifications } from '../../notifications';
 import { createScreenPicker } from '../../screenPicker';
 import type { Platform } from '../types';
 import { createAutostart, createStoreAutostart } from './autostart';
+import { STORE_APP_ID } from './basics';
 import { createFront } from './front';
 import { createHelper } from './helper';
 import { pipePath } from './messagingPipe';
@@ -25,8 +26,10 @@ const LOFT_DEV = { appId: 'chat.loft.Loft.dev', clickId: '{FA09F9BE-6DAD-4FBB-AD
 export function createWindowsPlatform(): Platform {
   // Both have to be set before the first window opens, which this is.
   const me = app.isPackaged ? LOFT : LOFT_DEV;
-  // The Store gives its apps an id of its own, and notifications stop working with another.
-  if (!process.windowsStore) app.setAppUserModelId(me.appId);
+  // The Store gives its apps an id of its own, and with any other one notifications stop working.
+  // Electron has to be told it all the same: asked for the taskbar's list, it would make one up and
+  // give that to the whole program.
+  app.setAppUserModelId(process.windowsStore ? STORE_APP_ID : me.appId);
   app.setToastActivatorCLSID(me.clickId);
 
   const helper = createHelper();

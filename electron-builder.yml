@@ -57,6 +57,31 @@ mac:
     NSMicrophoneUsageDescription: So that others can hear you in calls and voice messages.
     NSAudioCaptureUsageDescription: So that others in a call can hear the sound of what you share.
     NSFocusStatusUsageDescription: So that chats and calls make no sound while a Focus is on.
+win:
+  target:
+    - target: appx
+      arch: x64
+  icon: build/appx/Square44x44Logo.targetsize-256.png
+# The Microsoft Store package. The first four belong to the Store account and are the same in every
+# version: Partner Center shows them under Product management > Product identity. The Store signs the
+# package itself.
+appx:
+  identityName: KeithVassallo.LoftChat
+  publisher: CN=22584824-1EBD-4D90-971A-8D24D1CF0866
+  publisherDisplayName: Keith Vassallo
+  displayName: Loft Chat
+  applicationId: Loft
+  customManifestPath: build/store-manifest.xml
+  languages: en
+  backgroundColor: transparent
+  # Windows 11.
+  minVersion: 10.0.22000.0
+  maxVersionTested: 10.0.26100.0
+  capabilities:
+    - runFullTrust
+    - webcam
+    - microphone
+  artifactName: ${productName}-${version}-${arch}-store.${ext}
 # Starts Loft, minimized to the tray, when another program calls it over D-Bus. The AppImage
 # has no equivalent: it is not installed, so there is no fixed path to start.
 deb:
