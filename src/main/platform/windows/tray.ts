@@ -1,12 +1,15 @@
 import { join } from 'node:path';
-import { Menu, nativeImage, screen, Tray as TrayIcon, type NativeImage } from 'electron';
+import { app, Menu, nativeImage, screen, Tray as TrayIcon, type NativeImage } from 'electron';
 import { assetsDir } from '../../assets';
+import { loftDataDir } from '../../paths';
 import { drawTrayOverlay } from '../../tray/draw';
 import { trayMenuTemplate } from '../../tray/menu';
 import { seedTrayModel, trayHandle } from '../../tray/model';
 import type { OverlayKind } from '../../tray/overlay';
-import { serviceIcon } from '../../tray/serviceIcon';
+import { serviceIcon, serviceIconFile } from '../../tray/serviceIcon';
 import type { Tray, TrayDeps } from '../../tray/types';
+import { storeCommand } from './basics';
+import { createIconFiles, startTaskbar } from './taskbar';
 
 const TOOLTIPS: Record<OverlayKind, string> = {
   none: 'Loft',
@@ -31,7 +34,14 @@ export function startTray(deps: TrayDeps): Tray {
     tray.setToolTip(TOOLTIPS[kind]);
   };
   refresh();
-  model.onChange = refresh;
+  // Not for a development run, whose program is a bare Electron.
+  const refreshTaskbar = app.isPackaged
+    ? startTaskbar(app, process.windowsStore ? storeCommand() : process.execPath, model, createIconFiles(
+      join(loftDataDir(), 'taskbar'), (id) => serviceIconFile(id) ?? join(assetsDir, 'loft.png'),
+      (file, size) => nativeImage.createFromPath(file).resize({ width: size, height: size, quality: 'best' }).toPNG(),
+    ))
+    : () => {};
+  model.onChange = () => { refresh(); refreshTaskbar(); };
   screen.on('display-metrics-changed', refresh);
 
   tray.on('click', () => deps.onShowWindow());

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What the Microsoft Store package tells Windows about Loft. electron-builder fills in the parts in
+  ${}, from "appx" in electron-builder.yml. It has a template of its own, but that has no room for two
+  different names, nor for what is under Extensions.
+
+  tests/storePackage.test.ts checks the parts that Loft's code relies on.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 uap10 desktop com rescap">
+  <Identity Name="${identityName}" ProcessorArchitecture="${arch}" Publisher="${publisher}" Version="${version}" />
+
+  <!-- "Loft" was taken in the Store, so the name reserved there is another one. -->
+  <Properties>
+    <DisplayName>${displayName}</DisplayName>
+    <PublisherDisplayName>${publisherDisplayName}</PublisherDisplayName>
+    <Logo>${logo}</Logo>
+  </Properties>
+
+  <!-- Windows 11 -->
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="${minVersion}" MaxVersionTested="${maxVersionTested}" />
+  </Dependencies>
+
+  <Resources>
+    ${resourceLanguages}
+  </Resources>
+
+  <Applications>
+    <Application Id="${applicationId}" Executable="${executable}" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Loft"
+        Description="Your messaging apps in one window"
+        BackgroundColor="${backgroundColor}"
+        Square150x150Logo="${square150x150Logo}"
+        Square44x44Logo="${square44x44Logo}">
+        ${defaultTile}
+      </uap:VisualElements>
+      <Extensions>
+        <!-- Start at login. Off until a service is set to open then (platform/windows/autostart.ts). -->
+        <desktop:Extension Category="windows.startupTask" Executable="${executable}" EntryPoint="Windows.FullTrustApplication" uap10:Parameters="--minimized">
+          <desktop:StartupTask TaskId="LoftStartup" Enabled="false" DisplayName="Loft" />
+        </desktop:Extension>
+
+        <!-- Lets other programs start Loft as "loft.exe" (docs/connected-apps.md). -->
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="${executable}" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias>
+            <uap5:ExecutionAlias Alias="loft.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+
+        <!-- What a click on a notification starts when Loft isn't running. The id is Loft's own
+             (platform/windows/index.ts) and must never change. -->
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="${executable}" Arguments="-ToastActivated" DisplayName="Loft">
+              <com:Class Id="1EACF1C9-689E-453D-9B5D-17EF40A9B612" DisplayName="Loft notifications" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="1EACF1C9-689E-453D-9B5D-17EF40A9B612" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  ${capabilities}
+</Package>
