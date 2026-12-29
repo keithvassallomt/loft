@@ -37,3 +37,10 @@ html, body { height: 40px; overflow: hidden; font-family: system-ui, sans-serif;
 }
 .window-buttons #minimize { margin-left: 6px; }
 .controls svg { width: 10px; height: 10px; fill: none; stroke: currentColor; }
+
+/* Where the system draws the window buttons, over the left end of this bar: leave them room,
+   and leave out Loft's own ✕. They go while the window fills the screen. The room beside them
+   has to move the window too, as it does in every other Mac title bar. */
+.system-buttons #close { display: none; }
+.system-buttons .left { padding-left: 86px; height: 100%; -webkit-app-region: drag; }
+.system-buttons.full-screen .left { padding-left: 12px; }

@@ -1,13 +1,12 @@
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Menu, nativeImage, screen, Tray as TrayIcon, type NativeImage } from 'electron';
-import { assetsDir, bundledIconsDir } from '../../../assets';
-import { iconsDir } from '../../../paths';
-import type { OverlayKind } from '../../../tray/overlay';
-import { seedTrayModel, trayHandle } from '../../../tray/model';
-import type { Tray, TrayDeps } from '../../../tray/types';
-import { drawTrayOverlay, trayIconSize } from './icon';
-import { trayMenuTemplate } from './menu';
+import { assetsDir } from '../../assets';
+import { drawTrayOverlay } from '../../tray/draw';
+import { trayMenuTemplate } from '../../tray/menu';
+import { seedTrayModel, trayHandle } from '../../tray/model';
+import type { OverlayKind } from '../../tray/overlay';
+import { serviceIcon } from '../../tray/serviceIcon';
+import type { Tray, TrayDeps } from '../../tray/types';
 
 const TOOLTIPS: Record<OverlayKind, string> = {
   none: 'Loft',
@@ -46,6 +45,9 @@ export function startTray(deps: TrayDeps): Tray {
   return trayHandle(model);
 }
 
+/** How much bigger than 16 pixels Windows draws tray icons at this display scale. */
+export const trayIconSize = (scaleFactor: number): number => Math.round(16 * scaleFactor);
+
 /** Drawn at the exact size Windows shows, because scaling a finished icon blurs the mark. */
 function trayImage(kind: OverlayKind): NativeImage {
   const size = trayIconSize(screen.getPrimaryDisplay().scaleFactor);
@@ -53,19 +55,4 @@ function trayImage(kind: OverlayKind): NativeImage {
   const pixels = logo.resize({ width: size, height: size, quality: 'best' }).toBitmap();
   drawTrayOverlay(pixels, size, kind);
   return nativeImage.createFromBitmap(pixels, { width: size, height: size });
-}
-
-/** An account's icon at menu size, sharp on a scaled display too. */
-function serviceIcon(id: string): NativeImage | undefined {
-  const file = [join(iconsDir(), `${id}.png`), join(bundledIconsDir, `${id}.png`)].find((p) => existsSync(p));
-  const full = file ? nativeImage.createFromPath(file) : nativeImage.createEmpty();
-  if (full.isEmpty()) return undefined;
-  const icon = nativeImage.createEmpty();
-  for (const scaleFactor of [1, 2]) {
-    const size = 16 * scaleFactor;
-    icon.addRepresentation({
-      scaleFactor, dataURL: full.resize({ width: size, height: size, quality: 'best' }).toDataURL(),
-    });
-  }
-  return icon;
 }

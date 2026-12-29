@@ -26,6 +26,27 @@ linux:
       StartupWMClass: chat.loft.Loft
       Categories: Network;InstantMessaging;Chat;
       Keywords: WhatsApp;Messenger;Slack;Telegram;Element;Chat;
+mac:
+  target:
+    - target: dmg
+      arch: arm64
+  category: public.app-category.social-networking
+  icon: build/icon-mac.png
+  # The oldest macOS that still gets security updates.
+  minimumSystemVersion: "15.0"
+  hardenedRuntime: true
+  # One list for Loft and for the helper programs inside it: some of them open the camera and the
+  # microphone themselves, and macOS checks each program on its own.
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # Chromium's 220 language files. The signature of the framework they are in covers them, and
+  # signing each one as well took minutes.
+  signIgnore: \.pak$
+  notarize: false
+  extendInfo:
+    NSCameraUsageDescription: So that others can see you in video calls.
+    NSMicrophoneUsageDescription: So that others can hear you in calls and voice messages.
+    NSAudioCaptureUsageDescription: So that others in a call can hear the sound of what you share.
 # Starts Loft, minimized to the tray, when another program calls it over D-Bus. The AppImage
 # has no equivalent: it is not installed, so there is no fixed path to start.
 deb:

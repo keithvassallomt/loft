@@ -43,8 +43,8 @@ describe('platform boundary', () => {
   it('choosing a system loads only its basics, not its folder', () => {
     // A plain import here would load the D-Bus library on every system.
     const top = [...code(join(platformDir, 'index.ts')).matchAll(/^import (?!type).*from '([^']+)'/gm)].map((m) => m[1]);
-    expect(top).toEqual(['./linux/basics', './windows/basics']);
-    for (const system of ['linux', 'windows']) {
+    expect(top).toEqual(['./linux/basics', './macos/basics', './windows/basics']);
+    for (const system of ['linux', 'macos', 'windows']) {
       const own = imports(join(platformDir, system, 'basics.ts')).filter((i) => !i.startsWith('node:'));
       expect(own).toEqual(['../types']);
     }
@@ -52,7 +52,8 @@ describe('platform boundary', () => {
 
   it('one system never uses another, and only Linux uses D-Bus', () => {
     for (const [system, foreign] of [
-      ['linux', /\/windows\//], ['windows', /\/linux\/|^dbus-next$/],
+      ['linux', /\/(windows|macos)\//], ['windows', /\/(linux|macos)\/|^dbus-next$/],
+      ['macos', /\/(linux|windows)\/|^dbus-next$/],
     ] as const) {
       const bad = sources(join(platformDir, system)).filter((f) => imports(f).some((i) => foreign.test(i)));
       expect(bad.map(name)).toEqual([]);

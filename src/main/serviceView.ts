@@ -319,9 +319,9 @@ export function createServiceView(
     watcher.armed();
   };
 
-  // Ctrl+R / F5 — there is no app menu (Menu.setApplicationMenu(null)), so the
-  // usual reload accelerator does not exist. Safe to reference `api` here: the
-  // handler only ever fires asynchronously, long after construction returns.
+  // Ctrl+R / F5: only the Mac has an app menu to carry a reload shortcut. Safe to
+  // reference `api` here: the handler only ever fires asynchronously, long after
+  // construction returns.
   serviceView.webContents.on('before-input-event', (_e, input) => {
     if (input.type !== 'keyDown') return;
     const isReload = input.key === 'F5' || (input.control && input.key.toLowerCase() === 'r');

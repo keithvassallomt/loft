@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import type { MenuItemConstructorOptions } from 'electron';
 import { windowsBasics } from '../src/main/platform/windows/basics';
 import { createAutostart, type LoginItems } from '../src/main/platform/windows/autostart';
-import { drawTrayOverlay, trayIconSize } from '../src/main/platform/windows/tray/icon';
-import { trayMenuTemplate } from '../src/main/platform/windows/tray/menu';
+import { trayIconSize } from '../src/main/platform/windows/tray';
+import { drawTrayOverlay } from '../src/main/tray/draw';
+import { trayMenuTemplate } from '../src/main/tray/menu';
 import type { MenuModel, TrayDeps } from '../src/main/tray/types';
 
 describe('Windows folders', () => {

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Notification } from 'electron';
+import { app, BrowserWindow, Menu, Notification } from 'electron';
 import { createNotifications } from '../../notifications';
 import { createScreenPicker } from '../../screenPicker';
 import type { Platform } from '../types';
@@ -39,8 +39,11 @@ export function createWindowsPlatform(): Platform {
 
   return {
     features: {
-      windowButtons: true, placesWindows: true, trayStyles: false, launchers: false,
+      windowButtons: 'all', placesWindows: true, trayStyles: false, launchers: false,
     },
+
+    // Loft's windows have no frame, so a menu bar would have nowhere to go.
+    setAppMenu: () => Menu.setApplicationMenu(null),
 
     // Windows leaves a hidden window out of the taskbar and Alt+Tab by itself.
     windows: {

@@ -88,7 +88,7 @@ const make = (view: ReturnType<typeof fakeView>, minimized = false): void => {
   createServiceWindow(DEF as never, { services: {} } as never, {
     minimized,
     onQuit: () => false,
-    place: { buttons: false, workAreas: () => [] },
+    place: { buttons: 'close', workAreas: () => [] },
     askToShare: undefined,
     view: view as never,
   });

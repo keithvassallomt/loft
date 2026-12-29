@@ -1,4 +1,4 @@
-import { app, type BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, screen, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, screen, session } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { existsSync, mkdirSync, writeFileSync, rmSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -70,10 +70,6 @@ const getService = (id: string): ServiceInstance | undefined => resolveInstance(
 const listServices = (): ServiceInstance[] => listInstances(config);
 
 app.setName('Loft');
-// No app menu — every Loft window is frameless now (the manager is a view inside the Loft
-// window, not its own decorated window), so the default Electron menu bar is just empty
-// chrome with nowhere to render.
-Menu.setApplicationMenu(null);
 // Before 'ready', or Chromium never sees it (see chromiumFeatures.ts for what it turns on).
 enableChromiumFeatures(app.commandLine);
 
@@ -144,6 +140,16 @@ const variantIndex = scanVariants(iconSourceDir);
 // Everything that depends on the system Loft runs on: tray, notifications, start at login,
 // window focus, launchers (see platform/types.ts). Nothing below checks the system itself.
 const platform = createPlatform();
+platform.setAppMenu({
+  showSettings: () => showManager(),
+  reload: () => serviceInFront()?.reload(),
+  zoom: (delta) => serviceInFront()?.setZoom(delta),
+  resetZoom: () => {
+    const host = serviceInFront();
+    // Every change of zoom is saved, so the config has the current one.
+    host?.setZoom(1 - (config.services[host.def.id]?.window?.zoom ?? 1));
+  },
+});
 
 /** What every Loft window is built with. The screens are asked for each time: they come and go. */
 const windowPlace: WindowPlace = {
@@ -1034,14 +1040,32 @@ function findBySenderId(senderId: number): ServiceHost | undefined {
 const isLoftChrome = (senderId: number): boolean =>
   loft !== undefined && loft.ownsWebContents(senderId) && findBySenderId(senderId) === undefined;
 
-// Where a titlebar action lands: a per-service window's titlebar acts on its own service;
-// the Loft window's single titlebar acts on whichever service is SELECTED.
-function titlebarTarget(senderId: number): ServiceHost | undefined {
-  if (!isLoftChrome(senderId)) return findBySenderId(senderId);
+/** The service the Loft window's title bar is about. */
+function selectedInLoft(): ServiceHost | undefined {
   // In the grid, several services are on screen at once, so "the selection" is not a
   // service — GRID_ID has no host. Zoom acts on the focused cell instead (spec §7.4).
-  const id = loft!.activeId() === GRID_ID ? loft!.focusedCellId() : loft!.activeId();
-  return id ? loft!.hostOf(id) : undefined;
+  const id = loft?.activeId() === GRID_ID ? loft.focusedCellId() : loft?.activeId();
+  return id ? loft?.hostOf(id) : undefined;
+}
+
+// Where a titlebar action lands: a per-service window's titlebar acts on its own service;
+// the Loft window's single titlebar acts on whichever service is SELECTED.
+const titlebarTarget = (senderId: number): ServiceHost | undefined =>
+  (isLoftChrome(senderId) ? selectedInLoft() : findBySenderId(senderId));
+
+/** The service an item in the app menu acts on. None while a call's own window is in front. */
+function serviceInFront(): ServiceHost | undefined {
+  const front = BrowserWindow.getFocusedWindow();
+  if (!front) return undefined;
+  if (front === loft?.window) return selectedInLoft();
+  return [...windows.values()].find((sw) => sw.window === front);
+}
+
+/** Open Loft on its settings, which are a tab of the Loft window and not a window of their own. */
+function showManager(): void {
+  loft?.showManager();
+  loft?.open();
+  platform.windows.focus(LOFT_WINDOW_KEY);
 }
 
 // Single-instance: a second launch routes its --service to us; the second process already
@@ -1359,20 +1383,18 @@ if (isPrimaryInstance) {
     // rather than promising a slot the release will not honour.
     const outside = railDragOutcome(m.clientX, RAIL_WIDTH) === 'detach';
     const index = outside ? -1 : railSlotIndex(m.clientY, railDrag.slots);
-    // Grid drop preview. The rail's clientX/clientY are window coordinates, so the content
-    // rect is reached by comparing directly — no offset arithmetic beyond the rect's own
-    // origin, which computeGridLayout already works in. Sent before the slot-index
-    // early-return below: the preview changes as the pointer crosses a cell's diagonals,
-    // which happens with the slot index pinned at -1 the whole time. Deduped like the slot
-    // index for the same reason — pointermove fires far faster than the preview changes,
-    // and every push is an IPC round trip plus a view visibility flip.
+    // Grid drop preview. The rail measures from its own corner and the grid works in window
+    // coordinates, hence fromRail. Sent before the slot-index early-return below: the preview
+    // changes as the pointer crosses a cell's diagonals, which happens with the slot index
+    // pinned at -1 the whole time. Deduped like the slot index for the same reason: pointermove
+    // fires far faster than the preview changes, and every push is an IPC round trip plus a
+    // view visibility flip.
     if (loft?.activeId() === GRID_ID) {
       // Only where a release would really be a drop: inside the rail's own band the
       // gesture still means reorder, so previewing there promises a cell the release will
       // not create — the mirror of why the slot indicator hides outside the band.
-      const preview = outside
-        ? planGridDrop(m.clientX, m.clientY, railDrag.id ?? '')?.rect ?? null
-        : null;
+      const at = loft.fromRail(m.clientX, m.clientY);
+      const preview = outside ? planGridDrop(at.x, at.y, railDrag.id ?? '')?.rect ?? null : null;
       const key = previewKey(preview);
       if (key !== railDrag.lastPreview) {
         railDrag.lastPreview = key;
@@ -1400,6 +1422,7 @@ if (isPrimaryInstance) {
     // pull out; a sleeping or already-detached icon snaps back instead.
     const canDetach = loft?.has(m.id) === true && config.services[m.id]?.detached !== true;
     const toIndex = railSlotIndex(m.releaseY, slots);
+    const released = loft?.fromRail(m.releaseX, m.releaseY) ?? { x: m.releaseX, y: m.releaseY };
     // One decision, made in railGestureAction; this switch only carries it out. The show
     // intent rides along with the action for the same reason (spec D2 — a rail gesture shows
     // full-size), so no branch here can quietly fall back to showService's default.
@@ -1416,15 +1439,15 @@ if (isPrimaryInstance) {
       insideContent: (() => {
         const c = loft?.contentRect();
         return c !== undefined
-          && m.releaseX >= c.x && m.releaseX < c.x + c.width
-          && m.releaseY >= c.y && m.releaseY < c.y + c.height;
+          && released.x >= c.x && released.x < c.x + c.width
+          && released.y >= c.y && released.y < c.y + c.height;
       })(),
     });
     switch (action.kind) {
       case 'grid': {
         // The same call the preview drew with, so a release the preview refused to promise
         // does nothing at all — and one it DID promise commits exactly that rectangle.
-        const plan = planGridDrop(m.releaseX, m.releaseY, m.id);
+        const plan = planGridDrop(released.x, released.y, m.id);
         if (!plan) break;
         // Grid and detached are mutually exclusive (spec §7.1): re-attach first, which
         // hands the live view across without a reload. Safe to do after planning: attaching
@@ -2140,9 +2163,7 @@ if (isPrimaryInstance) {
         onToggleDnd: (id, enabled) => { setServiceDnd(id, enabled); tray?.setDnd(id, enabled); notifications?.setServiceDnd(id, enabled); },
         onToggleGlobalDnd: (enabled) => { setGlobalDnd(enabled); notifications?.setGlobalDnd(enabled); },
         onShowWindow: () => { loft?.open(); platform.windows.focus(LOFT_WINDOW_KEY); },
-        // "Settings…" = show the manager tab, not a window of its own — same as the rail
-        // menu's Settings… and the D-Bus ShowHub().
-        onShowHub: () => { loft?.showManager(); loft?.open(); platform.windows.focus(LOFT_WINDOW_KEY); },
+        onShowHub: showManager,
         onQuit: () => { quitting = true; app.quit(); },
       };
       tray = await platform.startTray(deps, config.trayBackend);
@@ -2402,7 +2423,7 @@ if (isPrimaryInstance) {
           configStore.save();
         },
         quitApp: () => { quitting = true; app.quit(); },
-        showHub: () => { loft?.showManager(); loft?.open(); platform.windows.focus(LOFT_WINDOW_KEY); },
+        showHub: showManager,
         // No showManager(): the window comes back on whatever tab it was on, which is the
         // whole difference from ShowHub. The focus call is required: a plain open() is
         // subject to Wayland's focus-stealing prevention.

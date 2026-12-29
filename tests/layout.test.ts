@@ -21,6 +21,14 @@ describe('computeLayout', () => {
     });
   });
 
+  it('puts the title bar above the rail where the window buttons are wider than it', () => {
+    const { rail, titlebar, content } = computeLayout(1100, 800, { railWidth: RAIL_WIDTH, titlebarAcross: true });
+    expect(titlebar).toEqual({ x: 0, y: 0, width: 1100, height: TITLEBAR_HEIGHT });
+    expect(rail).toEqual({ x: 0, y: TITLEBAR_HEIGHT, width: RAIL_WIDTH, height: 800 - TITLEBAR_HEIGHT });
+    // The page is in the same place either way.
+    expect(content).toEqual(computeLayout(1100, 800, { railWidth: RAIL_WIDTH }).content);
+  });
+
   it('never gives the content view a negative height', () => {
     expect(computeLayout(500, 10).content.height).toBe(0);
   });

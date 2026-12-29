@@ -8,7 +8,9 @@ import { formatWindowTitle } from './serviceTitle';
 import { createServiceView, type ServiceView } from './serviceView';
 import type { ServiceHost } from './serviceHost';
 import type { AskToShare } from './session';
-import { openingBounds, placeWindow, watchSize, windowButtons, type WindowPlace } from './windowPlacement';
+import {
+  openingBounds, placeWindow, watchSize, windowButtons, windowFrame, type WindowPlace,
+} from './windowPlacement';
 
 /**
  * A detached host: one BrowserWindow showing exactly one service, with our own
@@ -54,7 +56,7 @@ export function createServiceWindow(
 
   const window = new BrowserWindow({
     ...openingBounds(saved, opts.place.workAreas()),
-    frame: false,
+    ...windowFrame(opts.place),
     show: false,
     title: def.displayName,
   });

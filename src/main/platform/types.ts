@@ -5,6 +5,7 @@ import type { Notifications, NotificationsDeps } from '../notifications';
 import type { AskToShare } from '../session';
 import type { RemoteControl, RemoteControlDeps } from '../remoteControl';
 import type { Tray, TrayDeps } from '../tray/types';
+import type { WindowButtons } from '../windowPlacement';
 
 /**
  * Facts shared code needs early, and in places that never see a `Platform`: `paths.ts` is
@@ -61,10 +62,18 @@ export interface StatusLine {
   refresh(): void;
 }
 
+/** What the menus at the top of a Mac's screen can do. The ones about a service act on the one
+ *  in the window in front. */
+export interface AppMenuActions {
+  showSettings(): void;
+  reload(): void;
+  zoom(delta: number): void;
+  resetZoom(): void;
+}
+
 /** What Loft shows on this system, where the systems differ. */
 export interface PlatformFeatures extends HubFeatures {
-  /** Minimize and maximize buttons in the title bar. */
-  windowButtons: boolean;
+  windowButtons: WindowButtons;
   /** Loft decides where its windows open. False where the desktop does (Wayland), and a saved
    *  position means nothing. */
   placesWindows: boolean;
@@ -73,6 +82,8 @@ export interface PlatformFeatures extends HubFeatures {
 /** Everything about Loft that depends on the system it runs on. */
 export interface Platform {
   features: PlatformFeatures;
+  /** Called once, before Electron is ready, because it puts up a menu of its own otherwise. */
+  setAppMenu(actions: AppMenuActions): void;
   windows: WindowControl;
   autostart: Autostart;
   launchers: Launchers;

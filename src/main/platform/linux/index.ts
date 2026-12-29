@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { Menu } from 'electron';
 import { assetsDir, bundledIconsDir } from '../../assets';
 import { dataHome } from '../../paths';
 import type { Platform } from '../types';
@@ -47,8 +48,11 @@ export function createLinuxPlatform(): Platform {
   return {
     // Close is hide, and the desktop's own keys and gestures do the rest.
     features: {
-      windowButtons: false, placesWindows: false, trayStyles: true, launchers: true,
+      windowButtons: 'close', placesWindows: false, trayStyles: true, launchers: true,
     },
+
+    // Loft's windows have no frame, so a menu bar would have nowhere to go.
+    setAppMenu: () => Menu.setApplicationMenu(null),
 
     // Whichever WM integration is active (GNOME helper xor KWin xor nothing). Only one is
     // ever set; both are optional-chained + never-throw.

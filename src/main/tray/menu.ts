@@ -1,9 +1,9 @@
 import type { MenuItemConstructorOptions, NativeImage } from 'electron';
-import type { MenuModel, TrayDeps } from '../../../tray/types';
+import type { MenuModel, TrayDeps } from './types';
 
 /**
- * The menu behind a right click on the tray icon. The same items, in the same order, as the
- * Linux tray menu (platform/linux/tray/dbusMenu.ts), so that Loft reads the same everywhere.
+ * The tray menu on Windows and the Mac. The same items, in the same order, as the Linux one
+ * (platform/linux/tray/dbusMenu.ts), so that Loft reads the same everywhere.
  */
 export function trayMenuTemplate(
   model: MenuModel,
@@ -40,5 +40,5 @@ export function trayMenuTemplate(
   ];
 }
 
-/** In a Windows menu a single & underlines the letter after it instead of showing. */
-const menuText = (label: string): string => label.replace(/&/g, '&&');
+/** A single & never shows in one of Electron's menus: it marks the letter after it. */
+export const menuText = (label: string): string => label.replace(/&/g, '&&');

@@ -7,7 +7,9 @@ import { formatWindowTitle } from './serviceTitle';
 import { createServiceView, type ServiceView } from './serviceView';
 import type { ServiceHost } from './serviceHost';
 import type { AskToShare } from './session';
-import { openingBounds, placeWindow, watchSize, windowButtons, type WindowPlace } from './windowPlacement';
+import {
+  openingBounds, placeWindow, watchSize, windowButtons, windowFrame, type WindowPlace,
+} from './windowPlacement';
 import { buildRailModel, buildRailState, nextActiveId, type RailItem, type ServiceProblem } from './railModel';
 import { computeGridLayout, type GridViewState } from './gridLayout';
 import {
@@ -82,6 +84,9 @@ export interface LoftWindow {
   popGridAddMenu(): void;
   /** The content rect, so main can compute grid geometry without owning the window. */
   contentRect(): Rect;
+  /** A point the rail reported, in window coordinates. The rail measures from its own corner,
+   *  which on some systems is below the title bar. */
+  fromRail(x: number, y: number): { x: number; y: number };
   /** Show the drop preview at `rect` (window coordinates), or hide it with null. Drawn by
    *  a transparent overlay view above every service view, because a page cannot be drawn
    *  on from outside it. */
@@ -171,7 +176,7 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
 
   const window = new BrowserWindow({
     ...openingBounds(saved, deps.place.workAreas()),
-    frame: false,
+    ...windowFrame(deps.place),
     show: false,
     title: LOFT_WINDOW_KEY,
     icon: deps.iconPath,
@@ -235,7 +240,7 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
 
   const rects = (): { rail: Rect; titlebar: Rect; content: Rect } => {
     const [w, h] = window.getContentSize();
-    return computeLayout(w, h, { railWidth: RAIL_WIDTH });
+    return computeLayout(w, h, { railWidth: RAIL_WIDTH, titlebarAcross: deps.place.buttons === 'system' });
   };
 
   // Reads placeGridCells/refreshGrid, both defined below — so its first CALL (and the
@@ -783,6 +788,7 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
     },
 
     contentRect: () => rects().content,
+    fromRail: (x, y) => { const { rail: r } = rects(); return { x: x + r.x, y: y + r.y }; },
 
     /** Hidden while there is nothing to preview, so the overlay never sits over the pages
      *  outside a drag — it has no click-through, and neither does anything else in a
