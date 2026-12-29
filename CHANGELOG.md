@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-29
+
+### Added
+
+- **Loft now runs on Windows 11.** All six services work as they do on Linux, with calls, screen sharing, notifications, unread counts, a tray icon and Connected Apps. It follows Windows' own Do Not Disturb, and a right click on Loft in the taskbar lists your services. In the Microsoft Store it is called Loft Chat.
+
 ### Changed
 
 - **Do Not Disturb now silences incoming calls as well.** Most ringtones used to play even with Loft's Do Not Disturb on. Now a call neither rings nor shows a notification, and switching Do Not Disturb on while a call is ringing stops it at once. The tone you hear while calling somebody else still plays.
