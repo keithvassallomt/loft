@@ -61,10 +61,10 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
 - [x] Stage 4: Connected Apps
 - [/] Stage 5: DMG on GitHub
   - [x] Create the signing certificate
-  - [/] A picture for the DMG's window
-  - [/] Build, sign and notarize the DMG in the release workflow
+  - [x] A picture for the DMG's window
+  - [x] Build, sign and notarize the DMG in the release workflow
   - [x] Give the release workflow the certificate
-  - [/] Try the workflow without a release
+  - [x] Try the workflow without a release
   - [/] Show an update notice with a download link
   - [ ] Release it
 - [ ] Stage 6: Mac App Store
@@ -75,7 +75,7 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
 
 ## README
 
-- [/] Update, since it's no longer linux only.
+- [x] Update, since it's no longer linux only.
 
 ## Notifications for incoming calls
 
