@@ -65,7 +65,6 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [ ] Show an update notice with a download link
   - [ ] Release it
 - [ ] Stage 6: Mac App Store
-  - [ ] Wait for Electron to remove the private Apple functions
   - [ ] Get Loft and Connected Apps working in Apple's sandbox
   - [ ] Build the package in the release workflow
   - [ ] Write the listing and prepare demo logins
