@@ -29,6 +29,14 @@
   <span>Developer mode <em>Shift+right-click a service to open the Chromium developer menu (inspect element, DevTools).</em></span>
 </label>
 
+{#if g.updates}
+  <label class="check">
+    <input type="checkbox" checked={g.updates.check}
+      onchange={(e) => window.loftHub.setGlobal({ checkUpdates: e.currentTarget.checked })} />
+    <span>Tell me about new versions <em>Loft asks GitHub once a day. It never installs anything by itself.</em></span>
+  </label>
+{/if}
+
 <ConnectedApps apps={g.connectedApps} />
 
 <style>

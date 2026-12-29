@@ -29,13 +29,14 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [/] Prepare demo logins for the reviewer
   - [/] Write the listing
   - [ ] Submit
-- [ ] Stage 7: Installer on GitHub
-  - [ ] Build an unsigned installer
-  - [ ] Show an update notice with a download link
+- [/] Stage 7: Installer on GitHub
+  - [/] Build the installer
+  - [/] Show an update notice with a download link
+  - [/] Sign it in the release workflow
+  - [ ] Buy the Certum certificate and pass the identity check
+  - [ ] Give the release workflow the certificate
+  - [ ] Try the signing without a release
   - [ ] Release it
-  - [ ] Add a code signing policy to the home page and download page
-  - [ ] Turn on two-factor login for GitHub and SignPath
-  - [ ] Apply to SignPath
 
 ## Loft on macOS
 

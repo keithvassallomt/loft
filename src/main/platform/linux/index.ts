@@ -50,6 +50,7 @@ export function createLinuxPlatform(): Platform {
     features: {
       windowButtons: 'close', placesWindows: false, trayStyles: true, launchers: true,
     },
+    downloadEnding: undefined,
 
     // Loft's windows have no frame, so a menu bar would have nowhere to go.
     setAppMenu: () => Menu.setApplicationMenu(null),

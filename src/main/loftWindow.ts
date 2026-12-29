@@ -1,9 +1,10 @@
-import { BrowserWindow, WebContentsView, Menu } from 'electron';
+import { BrowserWindow, WebContentsView, Menu, shell } from 'electron';
 import { kindOf, type ServiceInstance } from './instances';
 import { pinTarget } from './bubbles';
 import type { LoftConfig } from './config';
 import { computeLayout, RAIL_WIDTH, type Rect } from './layout';
 import { formatWindowTitle } from './serviceTitle';
+import { isExternallyOpenable } from './links';
 import { createServiceView, type ServiceView } from './serviceView';
 import type { ServiceHost } from './serviceHost';
 import type { RecordingRules } from './session';
@@ -116,6 +117,8 @@ export interface LoftWindowDeps {
   problem(id: string): ServiceProblem | null;
   /** Conversation keys currently unread for a service; empty for a sleeping one. */
   unreadKeys(serviceId: string): ReadonlySet<string>;
+  /** The number of a new version of Loft, if there is one. */
+  newVersion?(): string | undefined;
   /** Monotonic icon cache-buster, bumped by main when any icon is re-deployed. Threaded into
    *  the rail/grid/titlebar loft://icon/<id> URLs so a changed icon actually re-fetches
    *  instead of showing Chromium's cached copy under the (stable) URL. */
@@ -199,6 +202,13 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
 
   const manager = new WebContentsView({
     webPreferences: { preload: deps.managerPreload, contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  // A link in the manager is for the user's browser. Electron would open a bare window of its own.
+  manager.webContents.setWindowOpenHandler(({ url }) => {
+    if (isExternallyOpenable(url)) {
+      void shell.openExternal(url).catch((err) => console.error('openExternal failed:', url, err));
+    }
+    return { action: 'deny' };
   });
   void manager.webContents.loadFile(deps.managerHtml);
 
@@ -284,6 +294,7 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
       iconEpoch: deps.iconEpoch(),
       bubbles: deps.cfg.bubbles ?? [],
       unreadKeys: deps.unreadKeys,
+      newVersion: deps.newVersion?.(),
       kindOf: (id) => kindOf(id, deps.cfg),
     }));
 

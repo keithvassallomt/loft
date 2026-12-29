@@ -55,6 +55,15 @@ export interface HubFeatures {
   launchers: boolean;
 }
 
+/** A version of Loft newer than this one, and the page to get it from. */
+export interface NewVersion { version: string; url: string }
+
+export interface HubUpdates {
+  /** The user's setting: whether Loft looks for one. */
+  check: boolean;
+  available: NewVersion | null;
+}
+
 export interface HubGlobals {
   features: HubFeatures;
   trayBackend: TrayBackend;
@@ -64,6 +73,8 @@ export interface HubGlobals {
   debug: boolean;
   iconEpoch: number;
   connectedApps: HubConnectedApps;
+  /** Null where a store or a package manager updates Loft, and it doesn't look itself. */
+  updates: HubUpdates | null;
 }
 
 /** Why a pairing code stopped working without being used. */
@@ -89,5 +100,10 @@ export interface ServicePatch {
   customUrl?: string;
   launcher?: boolean;
 }
-export interface GlobalPatch { trayBackend?: TrayBackend; debug?: boolean; connectedApps?: boolean }
+export interface GlobalPatch {
+  trayBackend?: TrayBackend;
+  debug?: boolean;
+  connectedApps?: boolean;
+  checkUpdates?: boolean;
+}
 export interface RecoverOpts { clearCaches: boolean }

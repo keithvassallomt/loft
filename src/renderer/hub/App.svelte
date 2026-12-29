@@ -58,7 +58,7 @@
       {:else if view === 'settings'}
         <GlobalSettings state={$hubState} />
       {:else if view === 'about'}
-        <About version={__LOFT_VERSION__} />
+        <About version={__LOFT_VERSION__} newVersion={$hubState.globals.updates?.available} />
       {:else if isService(view)}
         <ServiceDetail state={$hubState} id={view.service} onDone={() => (selection = 'add')} />
       {/if}

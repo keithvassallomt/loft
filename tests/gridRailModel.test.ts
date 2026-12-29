@@ -53,6 +53,11 @@ describe('buildRailState', () => {
     expect(s.items.find((i) => i.id === 'slack')!.active).toBe(true);
   });
 
+  it('names a new version of Loft only when there is one', () => {
+    expect(buildRailState({ ...base, grid: null }).newVersion).toBeNull();
+    expect(buildRailState({ ...base, grid: null, newVersion: '2.1.0' }).newVersion).toBe('2.1.0');
+  });
+
   it('passes the icon cache-buster through so the rail can bust a changed icon URL', () => {
     expect(buildRailState({ ...base, grid: null, iconEpoch: 7 }).iconEpoch).toBe(7);
   });

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, screen, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, screen, session, shell } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { existsSync, mkdirSync, writeFileSync, rmSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -30,6 +30,7 @@ import { findAdoptable, serverUrlFromCookieHosts, type AdoptCandidate } from './
 import { wantsAutostart } from './autostart';
 import { reconcileServiceLaunchers } from './launchers';
 import { createDebouncedFlush } from './configFlush';
+import { createUpdateWatch } from './updates';
 import { createLivenessMonitor, createWakeDetector, type LivenessMonitor, type WakeDetector } from './liveness';
 import {
   dbusSegmentFor, listInstances, resolveInstance, validateInstanceName, nameErrorMessage,
@@ -88,7 +89,9 @@ app.setPath('userData', loftDataDir());
  * secondary never opens the file at all: it gets notLoadedStore(), routes its argv to the
  * primary through 'second-instance', and exits.
  */
-const isPrimaryInstance = app.requestSingleInstanceLock();
+const gotLock = app.requestSingleInstanceLock();
+// `--quit` with no Loft running: nothing to close, and nothing to open either.
+const isPrimaryInstance = gotLock && !parseArgs(process.argv).quit;
 if (!isPrimaryInstance) app.quit();
 
 // Custom scheme the hub renderer uses for service/app icons (keeps img-src 'self'
@@ -443,6 +446,7 @@ function hubState(): HubState {
     features: platform.features,
     iconEpoch,
     connectedApps: connectedApps.state(),
+    updates: updates?.state() ?? null,
   });
 }
 
@@ -454,6 +458,18 @@ function hubState(): HubState {
  * a hidden-but-subscribed manager stays current, so showManager() has nothing to re-fetch.
  */
 function notifyHub(): void { loft?.sendManager('hub:state', hubState()); }
+
+/** Undefined where a store or a package manager looks after new versions. */
+const updates = platform.downloadEnding === undefined ? undefined : createUpdateWatch({
+  current: app.getVersion(),
+  fileEnding: platform.downloadEnding,
+  enabled: () => config.checkUpdates !== false,
+  fetch: (url, init) => net.fetch(url, init),
+  onChange: () => { notifyHub(); loft?.refreshRail(); },
+  now: () => Date.now(),
+  setTimer: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; },
+  clearTimer: (t) => clearTimeout(t as NodeJS.Timeout),
+});
 
 /** Which other programs may find chats and send messages (docs/ari-messaging-reply.md). */
 const connectedApps = createConnectedApps({
@@ -1078,7 +1094,8 @@ if (isPrimaryInstance) {
     // A manual second launch loads the "On launching Loft" set (unless it is itself
     // --minimized). Most reveals below funnel through loft.open()'s onOpen, but a launch that
     // opens only a *detached* service's own window never calls open(), so trigger it here too.
-    const { minimized } = parseArgs(argv);
+    const { minimized, quit } = parseArgs(argv);
+    if (quit) { quitting = true; app.quit(); return; }
     if (!minimized) loadLaunchServices();
     const def = resolveServiceFromArgs(argv);
     const action = secondLaunchAction({ minimized, hasService: def !== undefined });
@@ -1162,6 +1179,10 @@ if (isPrimaryInstance) {
   });
   ipcMain.on('rail:menu', (_e, id: string) => loft?.popServiceMenu(id));
   ipcMain.on('rail:showManager', () => loft?.showManager());
+  ipcMain.on('rail:openNewVersion', () => {
+    const page = updates?.state().available?.url;
+    if (page) void shell.openExternal(page).catch((err) => console.error('openExternal failed:', page, err));
+  });
   ipcMain.on('rail:showGrid', () => { loft?.showGrid(); loft?.open(); });
 
   // --- grid:* — the grid chrome view (src/renderer/grid) -----------------------
@@ -1652,6 +1673,12 @@ if (isPrimaryInstance) {
         for (const id of Object.keys(config.services)) hostOf(id)?.setDebug(patch.debug);
       }
       if (patch.connectedApps !== undefined) connectedApps.setEnabled(patch.connectedApps);
+      if (patch.checkUpdates !== undefined) {
+        if (patch.checkUpdates) delete config.checkUpdates; else config.checkUpdates = false;
+        configStore.save();
+        updates?.settingChanged();
+        loft?.refreshRail();
+      }
       notifyHub();
     },
     recoverService: (id, opts) => {
@@ -2300,6 +2327,7 @@ if (isPrimaryInstance) {
       problem: serviceProblem,
       unreadKeys: (id) => unreadKeys.get(id) ?? new Set<string>(),
       iconEpoch: () => iconEpoch,
+      newVersion: () => updates?.state().available?.version,
       detached: isDetached,
       hasConversation: (id) => !!currentConversation.get(id),
       loadedElsewhere: (id) => windows.has(id),
@@ -2488,6 +2516,7 @@ if (isPrimaryInstance) {
       clearTimer: (h) => clearTimeout(h as NodeJS.Timeout),
     });
     wakeDetector.start();
+    updates?.start();
 
     // A bonus signal, never the one relied on. powerMonitor's Linux backend listens for
     // login1's PrepareForSleep, and Loft's Flatpak has no --talk-name for
@@ -2554,6 +2583,7 @@ function releaseOsResources(): void {
     liveness = undefined;
     wakeDetector?.stop();
     wakeDetector = undefined;
+    updates?.stop();
     notifications?.close();
     // On Linux the theme watcher holds a dbus-next portal connection; leaking it under Flatpak
     // keeps bwrap alive the same way a stray `gsettings monitor` child would (see above).

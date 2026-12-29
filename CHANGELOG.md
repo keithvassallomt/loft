@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Loft now runs on Windows 11.** All six services work as they do on Linux, with calls, screen sharing, notifications, unread counts, a tray icon and Connected Apps. It follows Windows' own Do Not Disturb, and a right click on Loft in the taskbar lists your services. In the Microsoft Store it is called Loft Chat.
+- **Loft now runs on Windows 11.** All six services work as they do on Linux, with calls, screen sharing, notifications, unread counts, a tray icon and Connected Apps. It follows Windows' own Do Not Disturb, and a right click on Loft in the taskbar lists your services. In the Microsoft Store it is called Loft Chat. There is also an installer below, the file ending in `.exe`. Windows doesn't know it yet and may warn about it: choose **More info**, then **Run anyway**.
+- **If you used the installer for Windows, Loft now tells you about new versions.** A green arrow appears at the bottom of the rail, and clicking it opens the download page. Loft asks GitHub once a day and never installs anything by itself. You can switch this off in Loft's settings.
 
 ### Changed
 
@@ -27,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A message from a connected app is no longer lost when the service reloads just before sending it.** Loft now sends it once the service is back, and never more than once.
 - **Pictures of people from notifications no longer pile up on your computer.** Loft saved the picture of everybody who sent you a message and never deleted it, not even when you removed the service and its login data. Loft now deletes them after about three days, and right away when you remove a service together with its login data.
 - **A notification can no longer show somebody else's picture.** If two people's pictures were saved in the same way and both wrote to you within an hour, Loft could take them for one picture.
+- **The link on the About page now opens in your browser.** It opened in a bare window without any buttons.
 - **With no network, a connected app is no longer told that you are signed out of Slack or Telegram.** This happened when Loft had started without a connection.
 
 ## [1.2.0] - 2026-12-27

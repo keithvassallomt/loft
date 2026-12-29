@@ -23,6 +23,8 @@ export interface RailBridge {
   showManager(): void;
   /** Open the grid view (the rail's pinned Grid button). */
   showGrid(): void;
+  /** Open the page of the new version of Loft in the browser. */
+  openNewVersion(): void;
   /** Report a drag that ended on a service icon; main decides the outcome from the release. */
   dragEnd(id: string, releaseX: number, releaseY: number): void;
   /** Hand main the rail's icon geometry at drag start; it computes insertion indices from it.
@@ -57,6 +59,7 @@ export function buildRailBridge(ipc: IpcRenderer): RailBridge {
     bubbleDragEnd: (clientY) => ipc.send('rail:bubbleDragEnd', clientY),
     showManager: () => ipc.send('rail:showManager'),
     showGrid: () => ipc.send('rail:showGrid'),
+    openNewVersion: () => ipc.send('rail:openNewVersion'),
     dragEnd: (id, releaseX, releaseY) => ipc.send('rail:dragEnd', { id, releaseX, releaseY }),
     dragBegin: (slots, id) => ipc.send('rail:dragBegin', { slots, id }),
     dragMove: (clientX, clientY) => ipc.send('rail:dragMove', { clientX, clientY }),

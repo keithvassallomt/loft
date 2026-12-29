@@ -35,6 +35,17 @@ body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; }
 .home img { width: 26px; height: 26px; border-radius: 6px; }
 .home:hover { background: #d1d1d6; }
 .home.active { box-shadow: inset 3px 0 0 #0071e3; background: #d8d8dd; }
+/* GREEN: red is unread here, orange a problem and blue the selection. */
+.new-version {
+  flex: none; width: 30px; height: 30px; padding: 0; margin-top: auto;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 50%; background: #248a3d; color: #fff; cursor: pointer;
+}
+.new-version:hover { background: #1d7031; }
+.new-version svg {
+  width: 16px; height: 16px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
 .divider { flex: none; width: 24px; height: 1px; background: #c7c7cc; margin: 1px 0; }
 
 .badge {

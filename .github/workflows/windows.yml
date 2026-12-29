@@ -1,0 +1,73 @@
+# The installer for Windows, and the package for the Microsoft Store. The release workflow uses this,
+# and it can be started by hand to try the signing: it publishes nothing.
+#
+# The package is kept with the run and never put on the release page: only the Store signs it, and
+# Windows doesn't install it before that. It goes to Partner Center by hand.
+name: windows
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    # Holds what is needed to sign as Keith, and gives it only to main and to release tags. How it is
+    # set up is in docs/windows-signing.md.
+    environment:
+      name: signing
+      deployment: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      # The tests are left to the release workflow, as they need Linux.
+      - name: Build Loft
+        run: |
+          npm run build
+          node scripts/buildHelper.mjs --required
+
+      # Only now, when the code of all the packages above has run. No other step gets the secrets.
+      - name: Sign in to Certum
+        id: certum
+        run: node scripts/signInToCertum.mjs
+        env:
+          CERTUM_USERNAME: ${{ secrets.CERTUM_USERNAME }}
+          CERTUM_OTP_URI: ${{ secrets.CERTUM_OTP_URI }}
+      - name: Build the installer
+        run: npx electron-builder --win nsis --publish never ${{ steps.certum.outputs.options }}
+      - name: Sign out
+        if: always()
+        shell: pwsh
+        run: Stop-Process -Name SimplySignDesktop -Force -ErrorAction Ignore
+
+      - name: Check the signatures
+        if: steps.certum.outputs.options
+        shell: pwsh
+        run: |
+          $unpacked = 'dist-electron/win-unpacked'
+          $files = Get-Item 'dist-electron/*-setup.exe', "$unpacked/Loft.exe", "$unpacked/resources/app.asar.unpacked/dist/native/loft-helper.exe"
+          if ($files.Count -ne 3) { throw "Expected three programs, not $($files.Count)" }
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature $file
+            # Without the time, Windows stops accepting the signature when the certificate runs out.
+            if ($signature.Status -ne 'Valid' -or -not $signature.TimeStamperCertificate) {
+              throw "The signature of $($file.Name) is not right: $($signature.StatusMessage)"
+            }
+            "$($file.Name): $($signature.SignerCertificate.Subject)"
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Loft installer for Windows
+          path: dist-electron/*-setup.exe
+          if-no-files-found: error
+
+      - name: Build the package for the Store
+        run: npx electron-builder --win appx --publish never
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Loft for the Microsoft Store
+          path: dist-electron/*.appx
+          if-no-files-found: error

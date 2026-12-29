@@ -18,6 +18,7 @@ const base = (config: LoftConfig) => ({
   features: { trayStyles: true, launchers: true },
   iconEpoch: 0,
   connectedApps: { enabled: false, apps: [], pairing: null, pairingEnded: null },
+  updates: null,
 });
 
 describe('buildHubState', () => {
@@ -76,7 +77,7 @@ describe('buildHubState', () => {
     const tg = s.services.find((x) => x.id === 'telegram')!;
     expect(tg).toMatchObject({ running: true, visible: true, dnd: true, autoOpen: 'login', customUrl: 'https://t' });
     expect(s.services.find((x) => x.id === 'slack')!.autoOpen).toBe('launch');
-    expect(s.globals).toEqual({ features: base(config).features, trayBackend: 'sni', autostartBlocked: true, autostartFix: 'native', debug: false, iconEpoch: 0, connectedApps: base(config).connectedApps });
+    expect(s.globals).toEqual({ features: base(config).features, trayBackend: 'sni', autostartBlocked: true, autostartFix: 'native', debug: false, iconEpoch: 0, connectedApps: base(config).connectedApps, updates: null });
   });
 
   it('reports launcher as configured (absent means off)', () => {

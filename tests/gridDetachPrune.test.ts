@@ -12,6 +12,7 @@ vi.mock('electron', () => {
     on(): this { return this; }
     send(): void {}
     loadFile(): Promise<void> { return Promise.resolve(); }
+    setWindowOpenHandler(): void {}
     isDestroyed(): boolean { return false; }
     close(): void {}
   }

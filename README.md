@@ -77,9 +77,10 @@ To build the DEB/RPM/AppImage packages:
 npm run dist
 ```
 
-To build the package for the Microsoft Store, on Windows with [Rust](https://rustup.rs) installed:
+On Windows, with [Rust](https://rustup.rs) installed, build the installer and the package for the Microsoft Store with:
 
 ```sh
+npm run dist:win
 npm run dist:store
 ```
 
@@ -106,10 +107,10 @@ Releases are built by [`.github/workflows/release.yml`](.github/workflows/releas
 
    `tests/flatpakManifest.test.ts` fails unless `package.json`, the manifest's tag and the newest metainfo `<release>` all name the same version, so run `npm test` before committing. `generated-sources.json` (the Flatpak's offline npm sources) only needs regenerating with `flatpak-node-generator` when dependencies in `package-lock.json` change. A version bump alone does not count.
 2. Push the commit, then create an annotated tag and push it: `git tag -a vX.Y.Z -m "vX.Y.Z"` and `git push origin vX.Y.Z`.
-3. GitHub Actions checks out the tag, runs the test/typecheck suite, builds the DEB/RPM/AppImage packages (`electron-builder`) and the Flatpak bundle (`flatpak-builder`, from the committed offline sources), lifts the `## [X.Y.Z]` changelog section into the release notes (`scripts/changelogSection.mjs`), and publishes all four artifacts to a GitHub Release for that tag. The release-notes step runs only after every package is built, so if the section is still headed `[Unreleased]` the run fails at the very end, on a tag that is already pushed. Check the rename before tagging.
+3. GitHub Actions checks out the tag, runs the test/typecheck suite, builds the DEB/RPM/AppImage packages (`electron-builder`) and the Flatpak bundle (`flatpak-builder`, from the committed offline sources), lifts the `## [X.Y.Z]` changelog section into the release notes (`scripts/changelogSection.mjs`), and publishes them to a GitHub Release for that tag, together with the installer for Windows. That one is built and signed by [`windows.yml`](.github/workflows/windows.yml), and [`docs/windows-signing.md`](docs/windows-signing.md) says how the signing is set up. Without it, a release fails. The release-notes step runs only after every package is built, so if the section is still headed `[Unreleased]` the run fails at the very end, on a tag that is already pushed. Check the rename before tagging.
 4. Submit the Flatpak to FriendlyHub by hand. Upload **three** files, all taken from the tagged commit so they cannot disagree: `chat.loft.Loft.yml`, its companion `generated-sources.json`, and `data/chat.loft.Loft.metainfo.xml`. The builder has nothing but the first two, which is why the manifest's app source is `type: git` pinned to the tag. The metainfo is easy to forget because the manifest never references it, but FriendlyHub takes the store listing and the published version from it. [`flatpak/README.md`](flatpak/README.md#friendlyhub-upload) has a snippet that pulls all three out of the tag.
 
-A manual `workflow_dispatch` run (no tag) builds the same artifacts as a rolling **prerelease**, skipping the strict AppStream validation gate. It is useful for a preview build without cutting a real version.
+A manual `workflow_dispatch` run (no tag) builds the same artifacts as a rolling **prerelease**, skipping the strict AppStream validation gate. It is useful for a preview build without cutting a real version. To try only the Windows part, start `windows.yml` instead, which publishes nothing.
 
 ## Usage
 
@@ -127,6 +128,9 @@ loft --service=talk
 
 # Start minimized to tray
 loft --service=whatsapp --minimized
+
+# Quit the running Loft
+loft --quit
 
 # All of the above route to the same running instance if Loft is already open
 ```

@@ -61,7 +61,14 @@ win:
   target:
     - target: appx
       arch: x64
+    - target: nsis
+      arch: x64
   icon: build/appx/Square44x44Logo.targetsize-256.png
+  # How to sign with Certum's certificate. Nothing is signed until the workflow adds which one it is.
+  signtoolOptions:
+    signingHashAlgorithms:
+      - sha256
+    rfc3161TimeStampServer: http://time.certum.pl
 # The Microsoft Store package. The first four belong to the Store account and are the same in every
 # version: Partner Center shows them under Product management > Product identity. The Store signs the
 # package itself.
@@ -82,6 +89,20 @@ appx:
     - webcam
     - microphone
   artifactName: ${productName}-${version}-${arch}-store.${ext}
+# The installer on GitHub. For one user and without questions, so it needs no administrator. Loft
+# itself is English only, and so is this.
+nsis:
+  oneClick: true
+  perMachine: false
+  include: build/installer.nsh
+  uninstallDisplayName: ${productName}
+  createDesktopShortcut: false
+  # For programs that update themselves, which Loft doesn't.
+  packElevateHelper: false
+  differentialPackage: false
+  installerLanguages: en_US
+  multiLanguageInstaller: false
+  artifactName: ${productName}-${version}-${arch}-setup.${ext}
 # Starts Loft, minimized to the tray, when another program calls it over D-Bus. The AppImage
 # has no equivalent: it is not installed, so there is no fixed path to start.
 deb:

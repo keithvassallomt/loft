@@ -107,6 +107,8 @@ export interface RailState {
    *  the rail would otherwise keep Chromium's cached image; the renderer appends `?e=<n>`,
    *  and main bumps this whenever an icon is re-deployed. */
   iconEpoch: number;
+  /** The number of a new version of Loft, or null. */
+  newVersion: string | null;
 }
 
 export interface RailModelInput {
@@ -179,6 +181,8 @@ export interface RailStateInput extends RailModelInput {
   kindOf(serviceId: string): string;
   /** Conversation keys currently unread for a service, as reported by its preload. */
   unreadKeys(serviceId: string): ReadonlySet<string>;
+  /** Absent means there is no new version of Loft. */
+  newVersion?: string;
 }
 
 /**
@@ -210,6 +214,7 @@ export function buildRailState(i: RailStateInput): RailState {
         && (i.unreadKeys(sid).has(key) || i.unreadKeys(sid).has(title)),
     }),
     iconEpoch: i.iconEpoch,
+    newVersion: i.newVersion ?? null,
   };
 }
 

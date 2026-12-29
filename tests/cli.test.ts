@@ -3,7 +3,7 @@ import { parseArgs, secondLaunchAction } from '../src/main/cli';
 
 describe('parseArgs', () => {
   it('defaults to no service, not verbose, not minimized', () => {
-    expect(parseArgs(['electron', '.'])).toEqual({ service: undefined, verbose: false, minimized: false });
+    expect(parseArgs(['electron', '.'])).toEqual({ service: undefined, verbose: false, minimized: false, quit: false });
   });
   it('parses --service=whatsapp', () => {
     expect(parseArgs(['electron', '.', '--service=whatsapp']).service).toBe('whatsapp');
@@ -17,7 +17,10 @@ describe('parseArgs', () => {
     expect(a.minimized).toBe(true);
   });
   it('does not consume a flag as --service value', () => {
-    expect(parseArgs(['electron', '.', '--service', '--verbose'])).toEqual({ service: undefined, verbose: true, minimized: false });
+    expect(parseArgs(['electron', '.', '--service', '--verbose'])).toEqual({ service: undefined, verbose: true, minimized: false, quit: false });
+  });
+  it('parses --quit', () => {
+    expect(parseArgs(['Loft.exe', '--quit']).quit).toBe(true);
   });
   it('parses -v alias for verbose', () => {
     expect(parseArgs(['electron', '.', '-v']).verbose).toBe(true);

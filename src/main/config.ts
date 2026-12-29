@@ -63,6 +63,8 @@ export interface LoftConfig {
   /** Developer mode: Shift+right-click a service view opens the Chromium developer menu
    *  (inspect element / DevTools). Absent or false = off. */
   debug?: boolean;
+  /** Look for a new version of Loft, on systems where Loft does so (updates.ts). Absent = true. */
+  checkUpdates?: boolean;
   /** Schema version, gating one-shot migrations. Absent = pre-v2 (see migrate.ts). */
   configVersion?: number;
   /** The Loft window's own bounds. No zoom — zoom is per service. */
@@ -282,6 +284,7 @@ export function parseConfigValue(parsed: Partial<LoftConfig>): LoftConfig {
   const base: LoftConfig = { services };
   if (parsed.globalDnd === true) base.globalDnd = true;
   if (parsed.debug === true) base.debug = true;
+  if (parsed.checkUpdates === false) base.checkUpdates = false;
   if (parsed.adoptDeclined === true) base.adoptDeclined = true;
   // Names of folders to delete, so only ones Loft could have made, and never one in use.
   if (Array.isArray(parsed.deletePartitions)) {

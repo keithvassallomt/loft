@@ -8,9 +8,10 @@
  * that is going to users.
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NtExecutable, NtExecutableResource, Resource } from 'resedit';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'dist', 'native');
@@ -32,16 +33,42 @@ function buildForWindows() {
   if (cargo.error?.code === 'ENOENT') notBuilt('Rust is not installed (https://rustup.rs)');
   if (cargo.status !== 0) process.exit(cargo.status ?? 1);
 
+  const program = withDetails(readFileSync(built));
   // Windows won't replace a program that is running, and a Loft that is open is running this one.
-  if (existsSync(target) && readFileSync(target).equals(readFileSync(built))) return;
+  if (existsSync(target) && readFileSync(target).equals(program)) return;
   mkdirSync(OUT, { recursive: true });
   try {
-    copyFileSync(built, target);
+    writeFileSync(target, program);
   } catch (err) {
     if (err.code !== 'EBUSY' && err.code !== 'EPERM') throw err;
     console.error('The Windows helper is in use. Quit Loft and build again.');
     process.exit(1);
   }
+}
+
+/**
+ * What Windows shows about a file, in Task Manager for instance. The product and the version are the
+ * same as in Loft.exe, which electron-builder fills in.
+ */
+function withDetails(program) {
+  const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  const [major, minor, patch] = version.split('.').map(Number);
+  const file = NtExecutable.from(program);
+  const resources = NtExecutableResource.from(file);
+  const details = Resource.VersionInfo.createEmpty();
+  // Windows shows only one language, so everything has to be in the same.
+  const english = 1033;
+  details.setFileVersion(major, minor, patch, 0, english);
+  details.setProductVersion(major, minor, patch, 0, english);
+  details.setStringValues({ lang: english, codepage: 1200 }, {
+    ProductName: 'Loft',
+    FileDescription: 'Loft helper',
+    CompanyName: 'Keith Vassallo',
+    LegalCopyright: /^copyright: (.+)$/m.exec(readFileSync(join(ROOT, 'electron-builder.yml'), 'utf8'))[1],
+  });
+  details.outputToResourceEntries(resources.entries);
+  resources.outputResource(file);
+  return Buffer.from(file.generate());
 }
 
 function buildForMac() {

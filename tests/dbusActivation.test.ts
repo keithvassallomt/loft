@@ -15,7 +15,7 @@ const exec = (path: string) => read(path).match(/^Exec=(.+)$/m)![1].split(' ');
 describe('starting Loft over D-Bus', () => {
   it.each([FLATPAK, NATIVE])('%s starts Loft without showing anything', (path) => {
     expect(read(path)).toMatch(/^\[D-BUS Service\]\nName=chat\.loft\.Loft$/m);
-    expect(parseArgs(exec(path))).toEqual({ service: undefined, verbose: false, minimized: true });
+    expect(parseArgs(exec(path))).toEqual({ service: undefined, verbose: false, minimized: true, quit: false });
   });
 
   it('names the program each package installs', () => {

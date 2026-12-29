@@ -122,7 +122,9 @@ On Windows:
 - **Check whose pipe it is before sending a token or a message.** While Loft isn't running, another user of the same
   computer could open a pipe with this name. The pipe's owner has to be the user: `GetSecurityInfo` with
   `OWNER_SECURITY_INFORMATION`, or `PipeOptions.CurrentUserOnly` in .NET.
-- **To start Loft,** run `loft.exe --minimized`. That name works from anywhere once Loft is installed.
+- **To start Loft,** open `loft.exe --minimized` the way the Run box does: `ShellExecute`, `Start-Process` in PowerShell,
+  or `UseShellExecute` in .NET. The name then works from anywhere once Loft is installed. `CreateProcess` finds it only if
+  Loft came from the Microsoft Store.
 - **`Compose` brings Loft to the front** by itself. If Windows ever refuses, Loft's button flashes in the taskbar.
 
 On a Mac:

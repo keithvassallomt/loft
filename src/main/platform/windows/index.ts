@@ -45,6 +45,7 @@ export function createWindowsPlatform(): Platform {
     features: {
       windowButtons: 'all', placesWindows: true, trayStyles: false, launchers: false,
     },
+    downloadEnding: app.isPackaged && !process.windowsStore ? '.exe' : undefined,
 
     // Loft's windows have no frame, so a menu bar would have nowhere to go.
     setAppMenu: () => Menu.setApplicationMenu(null),

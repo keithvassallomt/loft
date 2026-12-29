@@ -106,6 +106,9 @@ export interface Platform {
   /** Follow the light or dark setting while Loft runs. */
   watchTheme(onChange: (dark: boolean) => void): { stop(): void };
   startRemoteControl(deps: RemoteControlDeps, messaging: Messaging): Promise<RemoteControl>;
+  /** What the name of a new version's download ends with, where users get Loft from GitHub and
+   *  nothing else tells them about one. Undefined everywhere else. */
+  downloadEnding: string | undefined;
   /** Call `exit` when the user logs out. `exit` must do nothing but exit. */
   onSessionEnd(exit: () => void): void;
 }

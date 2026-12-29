@@ -354,6 +354,23 @@ function gridButton(active: boolean, count: number): HTMLButtonElement {
   return b;
 }
 
+/** Shown only while there is a new version of Loft, at the bottom, away from the services. */
+function newVersionButton(version: string): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.className = 'new-version';
+  b.title = `Loft ${version} is available. Click to download it.`;
+  b.setAttribute('aria-label', b.title);
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  const arrow = document.createElementNS(SVG_NS, 'path');
+  arrow.setAttribute('d', 'M8 2.5v7M4.8 6.6 8 9.8l3.2-3.2M3.5 13h9');
+  svg.append(arrow);
+  b.append(svg);
+  b.addEventListener('click', () => window.loftRail.openNewVersion());
+  return b;
+}
+
 function render(state: RailState): void {
   // Never re-render mid-drag. replaceChildren would destroy the very button holding pointer
   // capture, and the replacement node never receives the pointerup — orphaning the gesture:
@@ -379,6 +396,7 @@ function render(state: RailState): void {
     ...(state.bubbles.length
       ? [dividerEl(), ...state.bubbles.map((bu) => bubbleButton(bu, state.iconEpoch))]
       : []),
+    ...(state.newVersion ? [newVersionButton(state.newVersion)] : []),
   );
 }
 

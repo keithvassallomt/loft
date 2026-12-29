@@ -2,14 +2,18 @@ export interface CliArgs {
   service?: string;
   verbose: boolean;
   minimized: boolean;
+  /** Close the Loft that is running, and do nothing else. The Windows installer needs it, because
+   *  it can't replace files in use, and stopping Loft by force can damage saved logins. */
+  quit: boolean;
 }
 
 export function parseArgs(argv: string[]): CliArgs {
-  const args: CliArgs = { service: undefined, verbose: false, minimized: false };
+  const args: CliArgs = { service: undefined, verbose: false, minimized: false, quit: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--verbose' || a === '-v') args.verbose = true;
     else if (a === '--minimized') args.minimized = true;
+    else if (a === '--quit') args.quit = true;
     else if (a.startsWith('--service=')) args.service = a.slice('--service='.length);
     else if (a === '--service' && i + 1 < argv.length && !argv[i + 1].startsWith('--')) args.service = argv[++i];
   }
