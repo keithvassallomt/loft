@@ -4,11 +4,11 @@
 
 # Loft
 
-Desktop integration for messaging apps on Linux.
+Desktop integration for messaging apps on Linux, macOS and Windows.
 
-Loft provides full desktop integration for WhatsApp, Facebook Messenger, Slack, Telegram, Element and NextCloud Talk on Linux, including voice and video calling, system tray icons, badge counts, and close-to-tray behavior.
+Loft puts WhatsApp, Facebook Messenger, Slack, Telegram, Element and NextCloud Talk in one desktop app, with voice and video calling, a tray icon, unread counts, notifications and close-to-tray.
 
-Loft is a self-contained Electron app — no separate browser to install or manage. Voice/video calling and screen-sharing use Electron's own bundled Chromium, while Loft's own tray, notification, and window-management code (not a browser extension) provides the desktop integration a plain web app can't.
+Loft is a self-contained Electron app, so there is no separate browser to install or manage. Voice/video calling and screen-sharing use Electron's own bundled Chromium, while Loft's own tray, notification, and window-management code (not a browser extension) provides the desktop integration a plain web app can't.
 
 > [!NOTE]
 > <img width="200" height="auto" alt="friendly-manifesto-badge" src="https://github.com/user-attachments/assets/cb91210b-0f66-46fe-93a8-a3a67857593c" /> <br>
@@ -17,13 +17,13 @@ Loft is a self-contained Electron app — no separate browser to install or mana
 ## Features
 
 - Voice and video calling, and screen sharing
-- A single tray icon covering every running service, with unread badge counts (SNI and native GNOME panel backends)
+- A single tray icon covering every running service, with unread badge counts (on a Mac, it is in the menu bar)
 - Close-to-tray (window hides, app stays running)
-- Do Not Disturb — global, per-service, or automatically following the system's own DND setting
-- Desktop notifications with app icons and click-to-navigate
+- Do Not Disturb: global, per-service, or automatically following the system's own setting (on a Mac, Focus)
+- Desktop notifications with click-to-navigate, which stay up for an incoming call until it stops ringing
 - Autostart at login, per service (opens minimized to tray)
 - Its own isolated login/session per service (no shared browser profile)
-- GNOME Shell integration (focus/hide bypasses focus-stealing prevention, hides minimized windows from alt-tab/overview/dock) and KDE Plasma integration (KWin scripting for the same)
+- At home on each system: GNOME Shell and KDE Plasma integration on Linux (focus/hide bypasses focus-stealing prevention, hides minimized windows from alt-tab/overview/dock), the Dock on macOS, and the taskbar on Windows
 - Pin chats (or group messages/channels) to bubbles
 - [Connected Apps](#connected-apps): let an assistant or another app send messages through Loft (off by default)
 - Zoom controls
@@ -43,23 +43,33 @@ Element and NextCloud Talk are self-hostable: set your instance's URL in the ser
 
 ## Requirements
 
-- Linux with a GNOME or KDE Plasma desktop (other desktop environments may work via the generic SNI tray, but window focus/hide integration targets GNOME and KDE specifically)
+- **Linux** with a GNOME or KDE Plasma desktop (other desktop environments may work via the generic SNI tray, but window focus/hide integration targets GNOME and KDE specifically)
+- **macOS** 15 or later, on a Mac with Apple silicon
+- **Windows** 11
 
-Google Chrome is **not** required — Loft bundles everything it needs.
+Google Chrome is **not** required. Loft bundles everything it needs.
 
 ## Installation
 
-### Flatpak
+### Linux
+
+Loft is on [FriendlyHub](https://friendlyhub.org) as a Flatpak:
 
 ```sh
 flatpak install chat.loft.Loft
 ```
 
-Available as a standalone `.flatpak` bundle and on [FriendlyHub](https://friendlyhub.org).
+The [releases page](https://github.com/keithvassallomt/loft/releases) has it as a standalone `.flatpak` bundle too, and as an RPM, a DEB and an AppImage.
 
-### RPM / DEB / AppImage
+### macOS
 
-Pre-built packages are available on the [releases page](https://github.com/keithvassallomt/loft/releases).
+Download the `.dmg` file from the [releases page](https://github.com/keithvassallomt/loft/releases), open it, and drag Loft to your Applications folder.
+
+### Windows
+
+Download the `.exe` file from the [releases page](https://github.com/keithvassallomt/loft/releases) and run it. It installs Loft for your user, without asking for an administrator. Windows doesn't know the installer yet and may warn about it: choose **More info**, then **Run anyway**.
+
+Loft tells you when there is a new version on macOS and Windows, and never installs one by itself.
 
 ### Building from source
 
@@ -71,7 +81,7 @@ npm run build
 npm start
 ```
 
-To build the DEB/RPM/AppImage packages:
+To build the DEB/RPM/AppImage packages, on Linux:
 
 ```sh
 npm run dist
@@ -143,6 +153,16 @@ loft --quit
 # All of the above route to the same running instance if Loft is already open
 ```
 
+These are the same on every system, but Loft is started differently:
+
+```sh
+# macOS
+open -n -b chat.loft.Loft --args --service=whatsapp
+
+# Windows
+start loft.exe --service=whatsapp
+```
+
 ## Connected Apps
 
 Other apps on your computer can find a chat in Loft and send a message as you, or write it in the chat for you to check and send yourself. It works with all six services, and it was built for the voice assistant Ari.
@@ -162,15 +182,15 @@ If you are writing an app, [docs/connected-apps.md](docs/connected-apps.md) desc
 
 ## How It Works
 
-Loft is one Electron app that hosts every installed service in-process — no separate daemon per service, and no external Chrome to launch:
+Loft is one Electron app that hosts every installed service in-process, with no separate daemon per service and no external Chrome to launch:
 
 1. **Hub window** — a Svelte-based manager UI for adding/removing services and per-service/global settings
 2. **A frameless window per running service** — its own titlebar (icon, name, zoom, close-to-tray) above a `WebContentsView` that renders the web app using Electron's bundled Chromium
 3. **Sandboxed preloads** (one per service) — extract badge counts, intercept notifications, and strip page chrome; this replaces the browser-extension approach entirely, so self-hosted Element/NextCloud Talk instances work with no extra setup
-4. **A single tray icon** (SNI or native GNOME panel) covering every running service, and a hand-rolled D-Bus client that talks directly to `org.freedesktop.Notifications`
-5. **GNOME Shell / KWin integration** — bypasses focus-stealing prevention and hides minimized Loft windows from alt-tab, overview, and dock/taskbar
+4. **A single tray icon** covering every running service, and notifications shown by the system itself
+5. **One folder per system** (`src/main/platform/`) with everything that differs between Linux, macOS and Windows. On Linux that includes the GNOME Shell and KWin integration, which bypasses focus-stealing prevention and hides minimized Loft windows from alt-tab, overview, and dock/taskbar
 
-Each service gets its own isolated session (login, cookies, storage) and a `.desktop` launcher; the whole app sits behind one D-Bus name (`chat.loft.Loft`), with per-service control objects and the interface that [Connected Apps](#connected-apps) use.
+Each service gets its own isolated session (login, cookies, storage). On Linux, each also gets a `.desktop` launcher, and the whole app sits behind one D-Bus name (`chat.loft.Loft`), with per-service control objects. [Connected Apps](#connected-apps) use the same name there, a named pipe on Windows and a socket on macOS.
 
 ## License
 

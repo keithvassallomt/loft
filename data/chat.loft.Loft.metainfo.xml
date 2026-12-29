@@ -85,7 +85,7 @@
     <release version="2.0.0" date="2026-12-29">
       <description>
         <p>
-          Incoming calls now stay on screen until they stop ringing, for all six services, and Loft also runs on Windows 11.
+          Incoming calls now stay on screen until they stop ringing, for all six services, and Loft also runs on Windows 11 and on Macs.
         </p>
         <ul>
           <li>A call used to be shown like any other message, so it was gone after a few seconds, and Messenger and Telegram showed nothing at all. The notification now stays until you answer or the caller gives up, and clicking it takes you to the call. On GNOME, this needs Loft's extension.</li>

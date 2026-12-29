@@ -75,7 +75,7 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
 
 ## README
 
-- [ ] Update, since it's no longer linux only.
+- [/] Update, since it's no longer linux only.
 
 ## Notifications for incoming calls
 
