@@ -122,7 +122,7 @@ function make(grid: GridNode | null | undefined, attachIds: string[]): Harness {
     services: () => DEFS as never,
     onQuit: () => true,
     place: { buttons: 'close', workAreas: () => [] },
-    askToShare: undefined,
+    recording: {},
     badge: () => 0,
     problem: () => null,
     iconEpoch: () => 0,

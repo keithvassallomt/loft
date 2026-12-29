@@ -71,6 +71,7 @@ export function createToasts(Notification: typeof ElectronNotification): Toasts 
     name: 'Windows',
     newTag: () => randomUUID(),
     build: (p, tag) => new Notification({ id: tag, toastXml: toastXml(p, tag) }),
+    close: (toast) => toast.close(),
   });
 
   return {

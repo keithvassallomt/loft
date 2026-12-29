@@ -48,7 +48,7 @@ describe('a view that finishes loading after the Loft window has closed', () => 
       services: () => [],
       onQuit: () => true,
       place: { buttons: 'close', workAreas: () => [] },
-      askToShare: undefined,
+      recording: {},
       badge: () => 0,
       problem: () => null,
       iconEpoch: () => 0,

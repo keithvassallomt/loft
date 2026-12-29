@@ -55,7 +55,7 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [x] Mac app icon
   - [x] Signed test builds
 - [x] Stage 2: Notifications, Focus and start at login
-- [ ] Stage 3: Calls and screen sharing
+- [/] Stage 3: Calls and screen sharing
   - [ ] Move to Electron 46
 - [ ] Stage 4: Connected Apps
 - [ ] Stage 5: DMG on GitHub

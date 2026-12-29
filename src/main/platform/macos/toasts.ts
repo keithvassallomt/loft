@@ -8,6 +8,12 @@ import type { NotificationServer, NotifyParams } from '../../notifications/types
 const tagOf = (service: string): string => `${service}/${randomUUID()}`;
 const serviceOf = (tag: string): string => tag.split('/')[0];
 
+/** macOS takes a notification off the screen after 5 seconds, a call's too. Sent again before
+ *  that, it stays, and the user sees only one (tried on macOS 27.2). */
+export const AGAIN_MS = 4_000;
+/** Longer than Electron takes to prepare a notification's picture. */
+export const LATE_MS = 1_000;
+
 export interface Toasts extends NotificationServer {
   /** Notifications are about to be needed. The first time ever, macOS asks the user whether Loft
    *  may send them. */
@@ -34,17 +40,28 @@ export function createToasts(
     return avatar && !avatar.isEmpty() ? avatar : picture(p.appIcon);
   };
 
+  const close = (toast: ElectronNotification): void => {
+    toast.close();
+    // One whose picture isn't ready yet still comes on screen after that, and would stay.
+    setTimeout(() => Notification.remove(toast.id), LATE_MS);
+  };
+
   const { click, ...server } = createToastServer({
     name: 'macOS',
+    repeatCalls: AGAIN_MS,
+    close,
     newTag: (p) => tagOf(p.service),
     // macOS says "Loft" itself, so the account gets a line of its own. Without a message there is
     // no sender either, only the account's name once more.
     build: (p, tag) => new Notification({
       id: tag, groupId: p.service, title: p.summary, body: p.body, silent: true, icon: pictureOf(p),
       ...(p.summary === p.appName ? {} : { subtitle: p.appName }),
+      // Lets the user put a call away. macOS reports that only for a notification with a button,
+      // and without a report Loft would send it again.
+      ...(p.call ? { closeButtonText: 'Hide' } : {}),
     }),
     // A click on it would do nothing.
-    forgotten: (toast) => toast.close(),
+    forgotten: close,
   });
 
   let early: string | undefined;

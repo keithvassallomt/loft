@@ -4,7 +4,7 @@ import type { NativeImage, Notification as ElectronNotification } from 'electron
 import { createNotifications, type NotificationsDeps } from '../src/main/notifications';
 import { createAutostart, type LoginItems } from '../src/main/platform/macos/autostart';
 import { createFocus, EVERY_MS, type FocusModule } from '../src/main/platform/macos/focus';
-import { createToasts } from '../src/main/platform/macos/toasts';
+import { AGAIN_MS, createToasts, LATE_MS } from '../src/main/platform/macos/toasts';
 
 const message = {
   service: 'whatsapp-2', appName: 'Work', appIcon: '/icons/whatsapp.png', summary: 'Ann', body: 'hi',
@@ -15,6 +15,7 @@ class Fake extends EventEmitter {
   static history: Fake[] = [];
   static isSupported = vi.fn(() => true);
   static getHistory = vi.fn(async () => Fake.history);
+  static remove = vi.fn();
   show = vi.fn();
   close = vi.fn();
   readonly id: string;
@@ -33,6 +34,7 @@ beforeEach(() => {
   Fake.history = [];
   Fake.isSupported.mockClear();
   Fake.getHistory.mockClear();
+  Fake.remove.mockClear();
 });
 
 describe('a Mac notification', () => {
@@ -112,6 +114,55 @@ describe('clicks on Mac notifications', () => {
     toasts.startedBy('whatsapp-2/abc');
     toasts.onOldClick(open);
     expect(open.mock.calls).toEqual([['whatsapp-2']]);
+  });
+});
+
+describe('a call on a Mac', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const call = { ...message, call: { urgent: true } };
+  const sent = (): string[] => Fake.sent.map((n) => n.id);
+
+  it('is sent again as the same notification until the ringing is over', async () => {
+    const toasts = make();
+    const id = await toasts.notify(call);
+    await vi.advanceTimersByTimeAsync(3 * AGAIN_MS);
+    expect(Fake.sent).toHaveLength(4);
+    expect(new Set(sent()).size).toBe(1);
+    toasts.close(id);
+    expect(Fake.sent.at(-1)!.close).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3 * AGAIN_MS);
+    expect(Fake.sent).toHaveLength(4);
+  });
+
+  it('is gone for good when it ends, also when its picture was not ready yet', async () => {
+    const toasts = make();
+    toasts.close(await toasts.notify(call));
+    await vi.advanceTimersByTimeAsync(LATE_MS);
+    expect(Fake.remove.mock.calls).toEqual([[Fake.sent[0].id]]);
+  });
+
+  it.each(['click', 'close'])('is not sent again after the user is done with it (%s)', async (event) => {
+    const toasts = make();
+    await toasts.notify(call);
+    // macOS reports that only for one with a button.
+    expect(Fake.sent[0].options).toHaveProperty('closeButtonText');
+    await vi.advanceTimersByTimeAsync(AGAIN_MS);
+    Fake.sent[0].emit(event, {}); // any of them can be the one to say so
+    await vi.advanceTimersByTimeAsync(3 * AGAIN_MS);
+    expect(Fake.sent).toHaveLength(2);
+  });
+
+  it('takes the place of the message that turned out to be a call', async () => {
+    const toasts = make();
+    const first = await toasts.notify(message);
+    await vi.advanceTimersByTimeAsync(3 * AGAIN_MS);
+    expect(Fake.sent).toHaveLength(1);
+    expect(Fake.sent[0].options).not.toHaveProperty('closeButtonText');
+    await toasts.notify({ ...call, replaces: first });
+    await vi.advanceTimersByTimeAsync(AGAIN_MS);
+    expect(Fake.sent).toHaveLength(3);
+    expect(new Set(sent()).size).toBe(1);
   });
 });
 
@@ -212,9 +263,12 @@ describe('a Focus on a Mac', () => {
     await vi.advanceTimersByTimeAsync(EVERY_MS);
     state.on = true;
     await vi.advanceTimersByTimeAsync(EVERY_MS);
-    expect(Fake.sent[0].close).not.toHaveBeenCalled();
+    const ringing = Fake.sent.length;
+    expect(ringing).toBeGreaterThan(0);
     n.setServiceDnd('slack', true);
-    expect(Fake.sent[0].close).toHaveBeenCalled();
+    expect(Fake.sent.at(-1)!.close).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(AGAIN_MS);
+    expect(Fake.sent).toHaveLength(ringing);
     n.close();
   });
 });

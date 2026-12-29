@@ -85,7 +85,7 @@ export function createWindowsPlatform(): Platform {
 
     startStatusLine: () => undefined,
 
-    askToShare: createScreenPicker(),
+    recording: { askToShare: createScreenPicker() },
 
     // Chromium follows the Windows setting by itself, while Loft runs too.
     watchTheme: () => ({ stop: () => {} }),

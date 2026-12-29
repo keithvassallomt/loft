@@ -6,7 +6,7 @@ import { computeLayout, RAIL_WIDTH, type Rect } from './layout';
 import { formatWindowTitle } from './serviceTitle';
 import { createServiceView, type ServiceView } from './serviceView';
 import type { ServiceHost } from './serviceHost';
-import type { AskToShare } from './session';
+import type { RecordingRules } from './session';
 import {
   openingBounds, placeWindow, watchSize, windowButtons, windowFrame, type WindowPlace,
 } from './windowPlacement';
@@ -104,8 +104,7 @@ export interface LoftWindowDeps {
   /** Never true unless the app is really quitting — close-to-tray depends on it. */
   onQuit(): boolean;
   place: WindowPlace;
-  /** How to ask what to share, where the desktop doesn't. */
-  askToShare: AskToShare | undefined;
+  recording: RecordingRules;
   /** Called after bounds/zoom land in the in-memory config, so main can flush them to disk
    *  while the app is alive. The session-end signal handler cannot write anything (see
    *  shutdown.ts), so this is the only thing that gets them saved. */
@@ -672,7 +671,7 @@ export function createLoftWindow(deps: LoftWindowDeps): LoftWindow {
       if (existing) return hostFor(def.id)!;
       // A pre-built view is a LIVE view moving in from a detached window — mount it as-is
       // (no reload ⇒ scroll + drafts survive). Otherwise build a fresh one.
-      const sv = view ?? createServiceView(def, deps.cfg, deps.askToShare);
+      const sv = view ?? createServiceView(def, deps.cfg, deps.recording);
       sv.mount(window, rects().content);
       sv.setVisible(false); // select() decides what's on screen
       views.set(def.id, sv);

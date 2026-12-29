@@ -1,10 +1,12 @@
 import { join } from 'node:path';
-import { app, Menu, nativeImage, Notification } from 'electron';
+import { app, dialog, Menu, nativeImage, Notification, shell, systemPreferences } from 'electron';
 import { nativeDir } from '../../assets';
 import { createNotifications } from '../../notifications';
+import type { RecordingDevice } from '../../session';
 import type { Platform } from '../types';
 import { appMenuTemplate } from './appMenu';
 import { createAutostart } from './autostart';
+import { createDeviceAccess } from './devices';
 import { createFocus, type FocusModule } from './focus';
 import { createToasts } from './toasts';
 import { startTray } from './tray';
@@ -12,6 +14,20 @@ import { startTray } from './tray';
 /** How large Electron gets a notification's picture, in pixels. macOS draws it much smaller, and
  *  Electron keeps it for as long as the notification can be clicked. */
 const PICTURE = 128;
+
+async function explainRefusal(device: RecordingDevice): Promise<void> {
+  const pane = device === 'camera' ? 'Camera' : 'Microphone';
+  const { response } = await dialog.showMessageBox({
+    message: `Loft isn't allowed to use the ${device}`,
+    detail: `To use it in calls, turn Loft on in System Settings, under Privacy & Security → ${pane}.`,
+    buttons: ['Open System Settings', 'Not Now'],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response === 0) {
+    await shell.openExternal(`x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_${pane}`);
+  }
+}
 
 /** macOS 15 and later, on Apple silicon. Connected Apps are still to come (backlog.md). */
 export function createMacosPlatform(): Platform {
@@ -80,8 +96,15 @@ export function createMacosPlatform(): Platform {
 
     startStatusLine: () => undefined,
 
-    // macOS shows its own picker (see configureSession).
-    askToShare: undefined,
+    recording: {
+      // What to share is asked by macOS, with a picker of its own (see configureSession).
+      askForDevices: createDeviceAccess({
+        status: (device) => systemPreferences.getMediaAccessStatus(device),
+        ask: (device) => systemPreferences.askForMediaAccess(device),
+        explain: (device) => { explainRefusal(device).catch((err) => console.error('Could not open System Settings:', err)); },
+      }),
+      leaveOutOwnSound: true,
+    },
 
     // Chromium follows the Mac's setting by itself, while Loft runs too.
     watchTheme: () => ({ stop: () => {} }),

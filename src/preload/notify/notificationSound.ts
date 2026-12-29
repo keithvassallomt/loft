@@ -109,7 +109,8 @@ export function shouldAllowBufferSound(node: BufferSourceLike, s: SoundState): b
 export interface RingtoneHooks {
   /** Is this sound a ringtone although it doesn't loop? */
   isRingtone?(el: any): boolean;
-  /** One started, and can be heard. Returns what to call when it stops, or `failed` to play. */
+  /** One started, though Do Not Disturb may keep it silent. Returns what to call when it stops, or
+   *  `failed` to play. */
   onRingtone?(): (failed?: boolean) => void;
 }
 
@@ -160,17 +161,20 @@ export function installNotificationSoundGate(
       const allow = shouldAllowSound(this, { dnd, hidden, msSinceGesture: now() - lastGesture, ringtone });
       // Swallow a gated ding: resolve like a successful (no-op) play so page code
       // that awaits play() doesn't error.
-      if (!allow) return Promise.resolve();
+      if (!allow && !ringtone) return Promise.resolve();
+      // A gated ringtone plays without a sound instead, because its end is the end of the call. On
+      // a Mac a call can still be announced then: a Focus may let Loft through.
+      const silenced = ringtone && !allow;
+      if (silenced) this.muted = true;
       const playing = origPlay.apply(this, args);
-      if (ringtone) followMedia(this, playing);
+      if (ringtone) followMedia(this, playing, silenced);
       return playing;
     };
   }
 
-  function followMedia(el: any, playing: any): void {
+  function followMedia(el: any, playing: any, silenced: boolean): void {
     if (typeof el.addEventListener !== 'function') return;
     const stopped = hooks.onRingtone?.();
-    let silenced = false;
     const silence = (): void => { if (!el.muted) { el.muted = true; silenced = true; } };
     ringing.add(silence);
     const events = ['pause', 'ended', 'emptied'];
@@ -203,7 +207,7 @@ export function installNotificationSoundGate(
       const allow = shouldAllowBufferSound(this, { dnd, hidden, msSinceGesture: now() - lastGesture });
       const detach = (): void => { try { this.disconnect(); } catch { /* never connected, so nothing to detach */ } };
       if (!allow) detach();
-      else if (this.loop && typeof (this as any).addEventListener === 'function') {
+      if (this.loop && typeof (this as any).addEventListener === 'function') {
         const stopped = hooks.onRingtone?.();
         ringing.add(detach);
         (this as any).addEventListener('ended', () => { ringing.delete(detach); stopped?.(); }, { once: true });

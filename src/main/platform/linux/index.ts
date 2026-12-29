@@ -108,7 +108,7 @@ export function createLinuxPlatform(): Platform {
     startStatusLine: (collect) => (gnome ? startBackgroundStatus({ collect }) : undefined),
 
     // The desktop's portal shows its own dialog, and a second one would only be in the way.
-    askToShare: undefined,
+    recording: {},
 
     watchTheme: (onChange) => watchAppearance(onChange),
 

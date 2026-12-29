@@ -5,7 +5,8 @@ import { effectiveUrl } from './registry';
 import type { ServiceInstance } from './instances';
 import type { LoftConfig } from './config';
 import type { Rect } from './layout';
-import { configureSession, type AskToShare } from './session';
+import { leaveOutOwnSound } from './ownSound';
+import { configureSession, type RecordingRules } from './session';
 import { dechromeCssFor } from './dechromeCss';
 import { clampZoom } from './zoom';
 import { createStuckWatcher, clearServiceCaches, startInitialLoad } from './recovery';
@@ -124,11 +125,11 @@ function safeSend(view: WebContentsView, channel: string, ...args: unknown[]): v
  * host calls after mounting.
  */
 export function createServiceView(
-  def: ServiceInstance, cfg: LoftConfig, askToShare: AskToShare | undefined,
+  def: ServiceInstance, cfg: LoftConfig, recording: RecordingRules,
 ): ServiceView {
   const partition = `persist:${def.id}`;
   const ses = session.fromPartition(partition);
-  configureSession(ses, askToShare);
+  configureSession(ses, recording);
 
   // Service view (remote URL) — the isolated per-service partition + our preload.
   const serviceView = new WebContentsView({
@@ -149,6 +150,7 @@ export function createServiceView(
     },
   });
   serviceView.webContents.setUserAgent(ses.getUserAgent());
+  if (recording.leaveOutOwnSound) leaveOutOwnSound(serviceView.webContents);
 
   // Static de-chrome CSS (the dynamic Messenger-banner bit runs in the preload). Keyed on
   // the KIND, same reasoning as the preload argument above — a second account of Messenger
@@ -229,6 +231,7 @@ export function createServiceView(
   // set the child UA explicitly on did-create-window.
   serviceView.webContents.on('did-create-window', (child) => {
     child.webContents.setUserAgent(ses.getUserAgent());
+    if (recording.leaveOutOwnSound) leaveOutOwnSound(child.webContents);
   });
 
   // Zoom: track the live factor so user changes survive in-page reloads (Electron

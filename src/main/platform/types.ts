@@ -2,7 +2,7 @@ import type { AutostartFix, HubFeatures, TrayBackend } from '../../shared/hubTyp
 import type { ServiceInstance } from '../instances';
 import type { Messaging } from '../messaging';
 import type { Notifications, NotificationsDeps } from '../notifications';
-import type { AskToShare } from '../session';
+import type { RecordingRules } from '../session';
 import type { RemoteControl, RemoteControlDeps } from '../remoteControl';
 import type { Tray, TrayDeps } from '../tray/types';
 import type { WindowButtons } from '../windowPlacement';
@@ -101,8 +101,8 @@ export interface Platform {
   startStatusLine(
     collect: () => ReadonlyArray<{ displayName: string; badge: number }>,
   ): StatusLine | undefined;
-  /** Ask which screen or window a page may see. Undefined where the desktop asks. */
-  askToShare: AskToShare | undefined;
+  /** Screens, microphones and cameras. */
+  recording: RecordingRules;
   /** Follow the light or dark setting while Loft runs. */
   watchTheme(onChange: (dark: boolean) => void): { stop(): void };
   startRemoteControl(deps: RemoteControlDeps, messaging: Messaging): Promise<RemoteControl>;
