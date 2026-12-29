@@ -1,37 +1,64 @@
 #!/usr/bin/env node
 /**
- * Build native/windows-helper and put it in dist/native/, on Windows. Does nothing elsewhere,
- * so nobody needs Rust to work on Loft for Linux.
+ * Build Loft's own native code for the system this runs on, into dist/native/: a program on
+ * Windows (native/windows-helper), a module on a Mac (native/macos-focus). Linux needs none.
  *
- * Without Rust it says so and carries on: Loft then runs, but doesn't notice Do Not Disturb.
- * `--required` makes that a failure, for a build that is going to users.
+ * Without the tools for it (Rust, or Apple's command line tools) it says so and carries on: Loft
+ * then runs, but doesn't notice Do Not Disturb. `--required` makes that a failure, for a build
+ * that is going to users.
  */
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-if (process.platform !== 'win32') process.exit(0);
-
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const source = join(ROOT, 'native', 'windows-helper');
-const built = join(source, 'target', 'release', 'loft-helper.exe');
-const target = join(ROOT, 'dist', 'native', 'loft-helper.exe');
+const OUT = join(ROOT, 'dist', 'native');
 
-const cargo = spawnSync('cargo', ['build', '--release', '--locked'], { cwd: source, stdio: 'inherit' });
-if (cargo.error?.code === 'ENOENT') {
-  console.warn('Rust is not installed (https://rustup.rs), so the Windows helper was not built.');
+if (process.platform === 'win32') buildForWindows();
+else if (process.platform === 'darwin') buildForMac();
+
+function notBuilt(why) {
+  console.warn(`${why}, so Loft's native part was not built.`);
   process.exit(process.argv.includes('--required') ? 1 : 0);
 }
-if (cargo.status !== 0) process.exit(cargo.status ?? 1);
 
-// Windows won't replace a program that is running, and a Loft that is open is running this one.
-if (existsSync(target) && readFileSync(target).equals(readFileSync(built))) process.exit(0);
-mkdirSync(dirname(target), { recursive: true });
-try {
-  copyFileSync(built, target);
-} catch (err) {
-  if (err.code !== 'EBUSY' && err.code !== 'EPERM') throw err;
-  console.error('The Windows helper is in use. Quit Loft and build again.');
-  process.exit(1);
+function buildForWindows() {
+  const source = join(ROOT, 'native', 'windows-helper');
+  const built = join(source, 'target', 'release', 'loft-helper.exe');
+  const target = join(OUT, 'loft-helper.exe');
+
+  const cargo = spawnSync('cargo', ['build', '--release', '--locked'], { cwd: source, stdio: 'inherit' });
+  if (cargo.error?.code === 'ENOENT') notBuilt('Rust is not installed (https://rustup.rs)');
+  if (cargo.status !== 0) process.exit(cargo.status ?? 1);
+
+  // Windows won't replace a program that is running, and a Loft that is open is running this one.
+  if (existsSync(target) && readFileSync(target).equals(readFileSync(built))) return;
+  mkdirSync(OUT, { recursive: true });
+  try {
+    copyFileSync(built, target);
+  } catch (err) {
+    if (err.code !== 'EBUSY' && err.code !== 'EPERM') throw err;
+    console.error('The Windows helper is in use. Quit Loft and build again.');
+    process.exit(1);
+  }
+}
+
+function buildForMac() {
+  // `clang++` is always there, but without the tools all it does is offer to install them.
+  if (spawnSync('xcode-select', ['-p']).status !== 0) {
+    notBuilt("Apple's command line tools are not installed (xcode-select --install)");
+  }
+  // Every Node comes with these. What is built with them works in Electron too.
+  const headers = join(dirname(process.execPath), '..', 'include', 'node');
+  if (!existsSync(join(headers, 'node_api.h'))) notBuilt(`This Node came without its headers (${headers})`);
+
+  mkdirSync(OUT, { recursive: true });
+  const clang = spawnSync('clang++', [
+    '-std=c++17', '-O2', '-Wall', '-fobjc-arc', '-arch', 'arm64', '-mmacosx-version-min=15.0',
+    '-bundle', '-undefined', 'dynamic_lookup', '-I', headers,
+    '-framework', 'Foundation', '-framework', 'Intents', '-framework', 'UserNotifications',
+    '-o', join(OUT, 'loft-focus.node'), join(ROOT, 'native', 'macos-focus', 'focus.mm'),
+  ], { stdio: 'inherit' });
+  if (clang.status !== 0) process.exit(clang.status ?? 1);
 }

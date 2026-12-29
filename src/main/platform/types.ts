@@ -37,8 +37,10 @@ export interface WindowControl {
 /** Whether Loft starts at login. What was asked for lives in the config (`wantsAutostart`). */
 export interface Autostart {
   isEnabled(): boolean;
-  /** Never rejects. Check `isEnabled()` afterwards: the system or the user may have refused. */
-  sync(enabled: boolean): Promise<void>;
+  /** Never rejects. Check `isEnabled()` afterwards: the system or the user may have refused.
+   *  `asked` is false when Loft only noticed that things are not as they should be, for instance
+   *  at its start. */
+  sync(enabled: boolean, asked: boolean): Promise<void>;
   /** Look again, because the user can change it in the system's own settings. Resolves with
    *  whether `isEnabled()` has a new answer. */
   recheck(): Promise<boolean>;
@@ -86,6 +88,9 @@ export interface Platform {
   setAppMenu(actions: AppMenuActions): void;
   windows: WindowControl;
   autostart: Autostart;
+  /** Did the system start this Loft at login, without being able to say `--minimized`? Asked once
+   *  Electron is ready. */
+  startedAtLogin(): boolean;
   launchers: Launchers;
   /** Set up what the desktop needs before the tray starts. With `mayAsk` false it must put
    *  nothing on screen. */

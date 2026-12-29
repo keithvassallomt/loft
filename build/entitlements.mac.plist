@@ -10,5 +10,12 @@
     <true/>
     <key>com.apple.security.device.camera</key>
     <true/>
+    <!-- Being told whether a Focus is on. The profile allows this only to the app these two name. -->
+    <key>com.apple.developer.usernotifications.communication</key>
+    <true/>
+    <key>com.apple.application-identifier</key>
+    <string>W4SF9AYV8T.chat.loft.Loft</string>
+    <key>com.apple.developer.team-identifier</key>
+    <string>W4SF9AYV8T</string>
   </dict>
 </plist>

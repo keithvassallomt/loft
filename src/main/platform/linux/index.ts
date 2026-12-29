@@ -71,6 +71,8 @@ export function createLinuxPlatform(): Platform {
       fix: () => autostartFixFor(),
       removeLegacy: (ids) => removeLegacyAutostart(ids),
     },
+    // Loft's own entry says `--minimized`.
+    startedAtLogin: () => false,
 
     launchers: {
       write: (inst) => writeServiceLauncher(inst, launcherOpts),

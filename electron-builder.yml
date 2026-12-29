@@ -7,6 +7,9 @@ directories:
 files:
   - dist/**
   - package.json
+# Loft's own native code. It can't be used from inside the archive that holds the rest.
+asarUnpack:
+  - dist/native/**
 linux:
   target:
     - deb
@@ -35,10 +38,16 @@ mac:
   # The oldest macOS that still gets security updates.
   minimumSystemVersion: "15.0"
   hardenedRuntime: true
-  # One list for Loft and for the helper programs inside it: some of them open the camera and the
-  # microphone themselves, and macOS checks each program on its own.
+  # macOS checks each program on its own, so the helper programs inside Loft have a list too: some
+  # of them open the camera and the microphone themselves. What the profile below allows is for Loft
+  # alone.
   entitlements: build/entitlements.mac.plist
-  entitlementsInherit: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.inherit.plist
+  # Apple's word that Loft may ask about Focus. It belongs to the signing certificate, so a new
+  # certificate needs a new one. Nothing in it is secret: every copy of Loft carries it.
+  # Whoever signs with a certificate of their own has to leave out both this and what the profile
+  # is for in the entitlements, or macOS won't start the app.
+  provisioningProfile: build/loft.provisionprofile
   # Chromium's 220 language files. The signature of the framework they are in covers them, and
   # signing each one as well took minutes.
   signIgnore: \.pak$
@@ -47,6 +56,7 @@ mac:
     NSCameraUsageDescription: So that others can see you in video calls.
     NSMicrophoneUsageDescription: So that others can hear you in calls and voice messages.
     NSAudioCaptureUsageDescription: So that others in a call can hear the sound of what you share.
+    NSFocusStatusUsageDescription: So that chats and calls make no sound while a Focus is on.
 # Starts Loft, minimized to the tray, when another program calls it over D-Bus. The AppImage
 # has no equivalent: it is not installed, so there is no fixed path to start.
 deb:

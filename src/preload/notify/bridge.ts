@@ -129,17 +129,12 @@ export function startNotifyBridge(serviceId: string, deps: BridgeDeps): void {
 
   if (serviceId === 'slack') startSlackAvatarScanner(doc);
 
-  const messenger = serviceId === 'messenger' ? new MessengerNotifier() : null;
-  const telegram = serviceId === 'telegram' ? new TelegramNotifier() : null;
-  const conversationNotifier = messenger ?? telegram;
-  if (conversationNotifier) startConversationScanner(serviceId, doc, conversationNotifier, ipc);
+  if (serviceId === 'messenger') startConversationScanner(serviceId, doc, new MessengerNotifier(), ipc);
+  if (serviceId === 'telegram') startConversationScanner(serviceId, doc, new TelegramNotifier(), ipc);
 
-  ipc.on('service:dnd', (_e: unknown, enabled?: unknown) => {
-    const v = !!enabled;
-    messenger?.setDnd(v);
-    telegram?.setDnd(v);
-    soundGate.setDnd(v);
-  });
+  // Only for the sounds. Everything there is to notify about goes to main, which knows whether Do
+  // Not Disturb holds it back: on a Mac that is up to the system.
+  ipc.on('service:dnd', (_e: unknown, enabled?: unknown) => soundGate.setDnd(!!enabled));
 
   ipc.on('service:visibility', (_e: unknown, hidden?: unknown) => {
     overrideHandle.setHidden(!!hidden);

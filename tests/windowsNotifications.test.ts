@@ -267,9 +267,9 @@ describe('start at login from the Microsoft Store', () => {
     const autostart = createStoreAutostart({ startup });
     await autostart.recheck();
     expect(autostart.isEnabled()).toBe(false);
-    await autostart.sync(true);
+    await autostart.sync(true, true);
     expect(autostart.isEnabled()).toBe(true);
-    await autostart.sync(false);
+    await autostart.sync(false, true);
     expect(autostart.isEnabled()).toBe(false);
   });
 
@@ -277,7 +277,7 @@ describe('start at login from the Microsoft Store', () => {
     state = 'blocked';
     const autostart = createStoreAutostart({ startup });
     await autostart.recheck();
-    await autostart.sync(true);
+    await autostart.sync(true, true);
     expect(autostart.isEnabled()).toBe(false);
     expect(autostart.fix()).toBe('windows');
     expect(await autostart.recheck()).toBe(false);

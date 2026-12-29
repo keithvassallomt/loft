@@ -54,6 +54,8 @@ export function createWindowsPlatform(): Platform {
     },
 
     autostart,
+    // Both kinds of entry say `--minimized`.
+    startedAtLogin: () => false,
 
     // Windows apps don't add their own Start menu entries for parts of themselves, and the
     // installer makes Loft's.

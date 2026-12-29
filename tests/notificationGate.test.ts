@@ -82,6 +82,19 @@ describe('NotificationGate', () => {
     g.setFocused('slack', true);
     expect(g.shouldNotify('slack')).toBe(false); // focused + visible
   });
+  it('leaves the system to hold back its own during its Do Not Disturb, but stays quiet', () => {
+    const g = new NotificationGate(true);
+    g.setSystemDnd(true);
+    expect(g.shouldNotify('slack')).toBe(true);
+    expect(g.holdsBack('slack')).toBe(false);
+    expect(g.effectiveDnd('slack')).toBe(true);
+    // Loft's own is still Loft's to apply.
+    g.setServiceDnd('slack', true);
+    expect(g.shouldNotify('slack')).toBe(false);
+    expect(g.holdsBack('slack')).toBe(true);
+    g.setGlobalDnd(true);
+    expect(g.shouldNotify('whatsapp')).toBe(false);
+  });
   it('defaults unknown-service focus/visible/dnd to false', () => {
     const g = new NotificationGate();
     expect(g.effectiveDnd('x')).toBe(false);

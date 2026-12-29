@@ -722,7 +722,7 @@ function setServiceSetting(id: string, patch: ServicePatch): void {
     const d = getService(id); const host = hostOf(id);
     if (d && host) host.loadUrl(effectiveUrl(d, patch.customUrl || undefined));
   }
-  if (autoOpen !== undefined) reconcileAutostart();
+  if (autoOpen !== undefined) reconcileAutostart({ asked: autoOpen === 'login' });
   loft?.refreshRail();
   notifyHub();
 }
@@ -979,7 +979,8 @@ function setGlobalDnd(enabled: boolean): void {
 
 // Autostart is derived, not a setting: the entry exists iff some service asked to
 // open at login. Called after anything that can change that answer.
-function reconcileAutostart(): void {
+// `asked`: the user has just told a service to open at login.
+function reconcileAutostart({ asked = false } = {}): void {
   // Never derive autostart from a config we could not read. `config` is placeholder defaults
   // in that state, so wantsAutostart() answers false for everyone and this would DELETE the
   // user's real login entry — a read failure quietly changing behaviour outside config.json,
@@ -1002,7 +1003,7 @@ function reconcileAutostart(): void {
   // and show a spurious "Loft was denied permission to start at login" warning
   // while the portal dialog is still pending. Safe: sync() is documented to
   // never reject.
-  void platform.autostart.sync(wants)
+  void platform.autostart.sync(wants, asked)
     .then(() => notifyHub());
 }
 
@@ -2001,6 +2002,9 @@ if (isPrimaryInstance) {
   }
 
   app.whenReady().then(async () => {
+    // Nothing may come on screen.
+    const minimized = parseArgs(process.argv).minimized || platform.startedAtLogin();
+
     // Say out loud what happened to the settings file. A silent fallback is exactly how the
     // original data loss went unnoticed until the services were already gone, and the
     // read-only state below is invisible otherwise — the user would think their settings
@@ -2137,7 +2141,7 @@ if (isPrimaryInstance) {
 
     // On GNOME this may offer to install the Shell helper, which has to be settled before
     // the tray is chosen.
-    await platform.prepareDesktop({ mayAsk: !parseArgs(process.argv).minimized });
+    await platform.prepareDesktop({ mayAsk: !minimized });
 
     // One combined "Loft" tray icon for all services — SNI (Stage 3a) or, on
     // GNOME with a live helper, a native panel button (Stage 3c).
@@ -2361,7 +2365,6 @@ if (isPrimaryInstance) {
       }
     });
 
-    const args = parseArgs(process.argv);
     // Same resolver as second-instance's argv handling — a bare, uninstalled kind must
     // resolve here too, or the app's own first launch of a brand-new service silently
     // shows the manager instead of installing and opening it (see resolveServiceFromArgs).
@@ -2381,12 +2384,12 @@ if (isPrimaryInstance) {
     // load only when this launch is not the silent `--minimized` login-autostart one, i.e. when
     // the user is actually opening Loft.
     loadAutoOpen('login');
-    if (!args.minimized) loadLaunchServices();
+    if (!minimized) loadLaunchServices();
     if (def) {
       // "Go to X", not "open a window for X" — X may already be a tab in the rail.
-      if (!hostOf(def.id)) placeService(def, args.minimized);
-      if (!args.minimized) showService(def);
-    } else if (!args.minimized) {
+      if (!hostOf(def.id)) placeService(def, minimized);
+      if (!minimized) showService(def);
+    } else if (!minimized) {
       // No --service: the Loft window is the app's home surface, showing the manager.
       loft!.showManager();
       loft!.open();

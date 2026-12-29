@@ -36,16 +36,16 @@ describe('start at login on Windows', () => {
 
   it('writes an entry that starts Loft in the tray, and removes it again', async () => {
     const { set, autostart } = windows();
-    await autostart.sync(true);
+    await autostart.sync(true, true);
     expect(set).toHaveBeenCalledWith({ openAtLogin: true, args: ['--minimized'] });
     expect(autostart.isEnabled()).toBe(true);
-    await autostart.sync(false);
+    await autostart.sync(false, true);
     expect(autostart.isEnabled()).toBe(false);
   });
 
   it('respects a user who switched it off in Windows, and says it is blocked', async () => {
     const { set, autostart } = windows({ entry: true, refused: true });
-    await autostart.sync(true);
+    await autostart.sync(true, true);
     expect(set).not.toHaveBeenCalled();
     expect(autostart.isEnabled()).toBe(false);
     expect(autostart.fix()).toBe('windows');
@@ -62,8 +62,8 @@ describe('start at login on Windows', () => {
 
   it('writes nothing in a development run', async () => {
     const { set, autostart } = windows({ isPackaged: false });
-    await autostart.sync(true);
-    await autostart.sync(false);
+    await autostart.sync(true, true);
+    await autostart.sync(false, true);
     expect(set).not.toHaveBeenCalled();
   });
 
