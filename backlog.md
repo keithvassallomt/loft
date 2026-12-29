@@ -27,7 +27,7 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [x] Test the package on the VM, including start at login
   - [x] Write the privacy policy
   - [/] Prepare demo logins for the reviewer
-  - [ ] Write the listing
+  - [/] Write the listing
   - [ ] Submit
 - [ ] Stage 7: Installer on GitHub
   - [ ] Build an unsigned installer

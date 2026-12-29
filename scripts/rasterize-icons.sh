@@ -60,3 +60,23 @@ for scale in 100 200 400; do
   picture "$(px 310)" "$(px 150)" "$(px 90)" "Wide310x150Logo.scale-$scale"
 done
 echo "Rasterised $(ls -1 "$store"/*.png | wc -l) pictures for the Microsoft Store package"
+
+# The logos on Loft's page in the Microsoft Store, uploaded by hand in Partner Center. The Mac icon's
+# plate again, without the empty border it has there. The Store may write over the bottom third of the
+# two large ones, so the logo sits above it.
+listing="$root/data/microsoft-store/logos"
+mkdir -p "$listing"
+for size in 300 150 71; do
+  magick "$root/build/icon-mac.png" -crop 824x824+100+100 +repage -resize "${size}x${size}" -depth 8 -strip \
+    "$listing/tile-${size}x${size}.png"
+done
+art() { # width, height, size of the logo in it, how far above the middle, file
+  magick -size "$1x$2" -define gradient:center="$(( $1 / 2 )),$(( $2 / 2 - $4 ))" \
+    radial-gradient:'#5c2418'-'#150d14' \
+    \( -background none -density 1536 "$root/assets/icons/loft.svg" -resize "$3x$3" \
+       \( +clone -background black -shadow 55x24+0+22 \) +swap -background none -layers merge +repage \) \
+    -gravity center -geometry "+0-$4" -composite -depth 8 -strip "$listing/$5.png"
+}
+art 1440 2160 1000 330 poster-1440x2160
+art 2160 2160 1150 330 box-2160x2160
+echo "Rasterised the logos for the Microsoft Store page"
