@@ -44,7 +44,7 @@
     "@types/jsdom": "^30.0.0",
     "@types/node": "^22.20.1",
     "electron": "^45.6.2",
-    "electron-builder": "^26.15.3",
+    "electron-builder": "^26.18.1",
     "esbuild": "^0.28.1",
     "jsdom": "^31.3.0",
     "resedit": "^1.7.2",

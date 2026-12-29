@@ -58,6 +58,16 @@ jobs:
             }
             "$($file.Name): $($signature.SignerCertificate.Subject)"
           }
+      - name: Check that it installs and starts
+        shell: pwsh
+        run: |
+          Start-Process (Get-Item 'dist-electron/*-setup.exe') -ArgumentList '/S' -Wait
+          $folder = "$env:LOCALAPPDATA/Programs/Loft"
+          foreach ($file in 'Loft.exe', 'Uninstall Loft.exe', 'resources/app.asar.unpacked/dist/native/loft-helper.exe') {
+            if (-not (Test-Path "$folder/$file")) { throw "The installer left out $file" }
+          }
+          $loft = Start-Process "$folder/Loft.exe" -ArgumentList '--quit' -Wait -PassThru
+          if ($loft.ExitCode) { throw "Loft ended with $($loft.ExitCode)" }
       - uses: actions/upload-artifact@v7
         with:
           name: Loft installer for Windows
