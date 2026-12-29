@@ -45,18 +45,19 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [x] Tell whether a Focus is on
   - [x] Keep a call notification up until the ringing ends
   - [x] Share a screen with sound
-- [ ] Stage 1: Loft opens on macOS
-  - [ ] Keep settings and logins in the usual Mac folder
-  - [ ] Mac window buttons, on the left
-  - [ ] Application menu with the usual shortcuts
-  - [ ] Menu bar icon
-  - [ ] Dock icon with the unread count, and the services on right-click
-  - [ ] Mac app icon
-  - [ ] Signed test builds
-- [ ] Stage 2: Notifications, Focus and start at login
-- [ ] Stage 3: Calls and screen sharing
+- [x] Stage 1: Loft opens on macOS
+  - [x] Keep settings and logins in the usual Mac folder
+  - [x] Mac window buttons, on the left
+  - [x] Application menu with the usual shortcuts
+  - [x] Menu bar icon
+  - [x] Dock icon with the unread count, and the services on right-click
+  - [x] Dock icon only while a window is open
+  - [x] Mac app icon
+  - [x] Signed test builds
+- [x] Stage 2: Notifications, Focus and start at login
+- [/] Stage 3: Calls and screen sharing
   - [ ] Move to Electron 46
-- [ ] Stage 4: Connected Apps
+- [x] Stage 4: Connected Apps
 - [ ] Stage 5: DMG on GitHub
   - [x] Create the signing certificate
   - [ ] Give the release workflow the certificate
@@ -64,7 +65,6 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [ ] Show an update notice with a download link
   - [ ] Release it
 - [ ] Stage 6: Mac App Store
-  - [ ] Wait for Electron to remove the private Apple functions
   - [ ] Get Loft and Connected Apps working in Apple's sandbox
   - [ ] Build the package in the release workflow
   - [ ] Write the listing and prepare demo logins

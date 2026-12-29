@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { WindowButtonsState } from '../shared/windowButtons';
 
 contextBridge.exposeInMainWorld('loft', {
   zoomIn: () => ipcRenderer.send('titlebar:zoom-in'),
@@ -6,9 +7,8 @@ contextBridge.exposeInMainWorld('loft', {
   close: () => ipcRenderer.send('titlebar:close'),
   minimize: () => ipcRenderer.send('titlebar:minimize'),
   toggleMaximize: () => ipcRenderer.send('titlebar:toggle-maximize'),
-  /** Main sends this only on systems whose title bars have the two buttons. */
-  onSetWindowButtons: (cb: (state: { maximized: boolean }) => void) =>
-    ipcRenderer.on('titlebar:set-window-buttons', (_e, state: { maximized: boolean }) => cb(state)),
+  onSetWindowButtons: (cb: (state: WindowButtonsState) => void) =>
+    ipcRenderer.on('titlebar:set-window-buttons', (_e, state: WindowButtonsState) => cb(state)),
   reload: () => ipcRenderer.send('titlebar:reload'),
   onSetService: (cb: (name: string) => void) =>
     ipcRenderer.on('titlebar:set-service', (_e, name: string) => cb(name)),

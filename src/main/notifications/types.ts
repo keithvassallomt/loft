@@ -33,4 +33,12 @@ export interface SystemDndWatcher {
 export interface NotificationsBackend {
   connect(): Promise<NotificationServer>;
   watchSystemDnd(onChange: (dnd: boolean) => void): SystemDndWatcher;
+  /**
+   * The system holds notifications back by itself during its Do Not Disturb, and the user may have
+   * told it to let Loft's through. Loft can't know that, so it sends them all, and its own part is
+   * only to keep the services quiet.
+   */
+  systemHoldsBack?: boolean;
+  /** Called when the first service opens: from here on there can be something to notify about. */
+  begin?(): void;
 }

@@ -41,6 +41,9 @@ export function isWatching(i: Pick<NotifyDecisionInput, 'focused' | 'visible' | 
 }
 
 export class NotificationGate {
+  /** `systemHoldsBack` is explained in `NotificationsBackend`. */
+  constructor(private readonly systemHoldsBack = false) {}
+
   private _systemDnd = false;
   private _globalDnd = false;
   private serviceDnd = new Map<string, boolean>();
@@ -58,9 +61,14 @@ export class NotificationGate {
   get systemDnd(): boolean { return this._systemDnd; }
   get globalDnd(): boolean { return this._globalDnd; }
 
-  /** System OR global OR this service's DND — what the view is told to suppress on. */
+  /** System OR global OR this service's DND: what the view is told, to keep its sounds quiet. */
   effectiveDnd(id: string): boolean {
-    return this._systemDnd || this._globalDnd || (this.serviceDnd.get(id) ?? false);
+    return this._systemDnd || this.holdsBack(id);
+  }
+
+  /** Does Do Not Disturb keep this service's notifications off the screen? */
+  holdsBack(id: string): boolean {
+    return (this._systemDnd && !this.systemHoldsBack) || this._globalDnd || (this.serviceDnd.get(id) ?? false);
   }
 
   /** See the free function above. Defaults to false: a service nothing has reported on is
@@ -75,7 +83,7 @@ export class NotificationGate {
 
   shouldNotify(id: string): boolean {
     return shouldNotify({
-      systemDnd: this._systemDnd,
+      systemDnd: this._systemDnd && !this.systemHoldsBack,
       globalDnd: this._globalDnd,
       serviceDnd: this.serviceDnd.get(id) ?? false,
       focused: this.focused.get(id) ?? false,

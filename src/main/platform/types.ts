@@ -2,9 +2,10 @@ import type { AutostartFix, HubFeatures, TrayBackend } from '../../shared/hubTyp
 import type { ServiceInstance } from '../instances';
 import type { Messaging } from '../messaging';
 import type { Notifications, NotificationsDeps } from '../notifications';
-import type { AskToShare } from '../session';
+import type { RecordingRules } from '../session';
 import type { RemoteControl, RemoteControlDeps } from '../remoteControl';
 import type { Tray, TrayDeps } from '../tray/types';
+import type { WindowButtons } from '../windowPlacement';
 
 /**
  * Facts shared code needs early, and in places that never see a `Platform`: `paths.ts` is
@@ -36,8 +37,10 @@ export interface WindowControl {
 /** Whether Loft starts at login. What was asked for lives in the config (`wantsAutostart`). */
 export interface Autostart {
   isEnabled(): boolean;
-  /** Never rejects. Check `isEnabled()` afterwards: the system or the user may have refused. */
-  sync(enabled: boolean): Promise<void>;
+  /** Never rejects. Check `isEnabled()` afterwards: the system or the user may have refused.
+   *  `asked` is false when Loft only noticed that things are not as they should be, for instance
+   *  at its start. */
+  sync(enabled: boolean, asked: boolean): Promise<void>;
   /** Look again, because the user can change it in the system's own settings. Resolves with
    *  whether `isEnabled()` has a new answer. */
   recheck(): Promise<boolean>;
@@ -61,10 +64,18 @@ export interface StatusLine {
   refresh(): void;
 }
 
+/** What the menus at the top of a Mac's screen can do. The ones about a service act on the one
+ *  in the window in front. */
+export interface AppMenuActions {
+  showSettings(): void;
+  reload(): void;
+  zoom(delta: number): void;
+  resetZoom(): void;
+}
+
 /** What Loft shows on this system, where the systems differ. */
 export interface PlatformFeatures extends HubFeatures {
-  /** Minimize and maximize buttons in the title bar. */
-  windowButtons: boolean;
+  windowButtons: WindowButtons;
   /** Loft decides where its windows open. False where the desktop does (Wayland), and a saved
    *  position means nothing. */
   placesWindows: boolean;
@@ -73,8 +84,13 @@ export interface PlatformFeatures extends HubFeatures {
 /** Everything about Loft that depends on the system it runs on. */
 export interface Platform {
   features: PlatformFeatures;
+  /** Called once, before Electron is ready, because it puts up a menu of its own otherwise. */
+  setAppMenu(actions: AppMenuActions): void;
   windows: WindowControl;
   autostart: Autostart;
+  /** Did the system start this Loft at login, without being able to say `--minimized`? Asked once
+   *  Electron is ready. */
+  startedAtLogin(): boolean;
   launchers: Launchers;
   /** Set up what the desktop needs before the tray starts. With `mayAsk` false it must put
    *  nothing on screen. */
@@ -85,8 +101,8 @@ export interface Platform {
   startStatusLine(
     collect: () => ReadonlyArray<{ displayName: string; badge: number }>,
   ): StatusLine | undefined;
-  /** Ask which screen or window a page may see. Undefined where the desktop asks. */
-  askToShare: AskToShare | undefined;
+  /** Screens, microphones and cameras. */
+  recording: RecordingRules;
   /** Follow the light or dark setting while Loft runs. */
   watchTheme(onChange: (dark: boolean) => void): { stop(): void };
   startRemoteControl(deps: RemoteControlDeps, messaging: Messaging): Promise<RemoteControl>;

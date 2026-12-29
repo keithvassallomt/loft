@@ -23,13 +23,11 @@ describe('TelegramNotifier', () => {
     const n = new TelegramNotifier({ graceMs: 0, now: () => 5000 });
     expect(n.scan(doc(row('#/im?p=2', 'Bot', 'x', { badge: 'Open' })))).toEqual([]);
   });
-  it('suppresses during grace and skips muted; DND silent-adds', () => {
+  it('suppresses during grace and skips muted', () => {
     const n = new TelegramNotifier({ graceMs: 1000, now: () => 0 });
     expect(n.scan(doc(row('#/im?p=3', 'C', 'x')))).toEqual([]); // grace
     const n2 = new TelegramNotifier({ graceMs: 0, now: () => 5000 });
     expect(n2.scan(doc(row('#/im?p=4', 'D', 'x', { muted: true })))).toEqual([]); // muted
-    n2.setDnd(true);
-    expect(n2.scan(doc(row('#/im?p=5', 'E', 'x')))).toEqual([]); // DND silent-add
   });
   it('never notifies a draft (your own text, synced from another device)', () => {
     const n = new TelegramNotifier({ graceMs: 0, now: () => 5000 });

@@ -23,20 +23,51 @@ export function isAllowedPermission(permission: string): boolean {
  */
 export type AskToShare = (asker: WebContents, sound: boolean) => Promise<Streams | undefined>;
 
-/**
- * @param ask How Loft asks what to share. Undefined where the desktop does that itself.
- */
-export function configureSession(ses: Session, ask: AskToShare | undefined): void {
+export type RecordingDevice = 'microphone' | 'camera';
+
+/** What it takes on this system before a page may record anything. */
+export interface RecordingRules {
+  /** Undefined where the desktop asks what to share. */
+  askToShare?: AskToShare;
+  /** Get the system's leave to use these. Undefined where every program has it. */
+  askForDevices?(devices: RecordingDevice[]): Promise<boolean>;
+  /** The sound of a shared screen would have Loft's own in it (ownSound.ts). */
+  leaveOutOwnSound?: boolean;
+}
+
+type Details = Parameters<NonNullable<Parameters<Session['setPermissionRequestHandler']>[0]>>[3];
+
+/** What a page wants to record: 'audio', 'video' or both. */
+const wanted = (details: Details): readonly string[] => ('mediaTypes' in details && details.mediaTypes) || [];
+
+export function configureSession(ses: Session, { askToShare, askForDevices }: RecordingRules): void {
   ses.setUserAgent(chromeUserAgent());
 
-  ses.setPermissionRequestHandler((_wc, permission, callback) => {
-    callback(isAllowedPermission(permission));
+  const chosen = new WeakMap<WebContents, Streams>();
+
+  ses.setPermissionRequestHandler((asker, permission, callback, details) => {
+    const answerWith = (question: Promise<boolean>, about: string): void => {
+      question.then(callback, (err) => { console.error(`Could not ask ${about}:`, err); callback(false); });
+    };
+    const types = wanted(details);
+    if (permission === 'display-capture' && askToShare) {
+      answerWith(askToShare(asker, types.includes('audio')).then((streams) => {
+        if (streams) chosen.set(asker, streams);
+        return streams !== undefined;
+      }), 'what to share');
+    } else if (permission === 'media' && askForDevices) {
+      const devices: RecordingDevice[] = [];
+      if (types.includes('audio')) devices.push('microphone');
+      if (types.includes('video')) devices.push('camera');
+      answerWith(askForDevices(devices), `for the ${devices.join(' and ')}`);
+    } else callback(isAllowedPermission(permission));
   });
   ses.setPermissionCheckHandler((_wc, permission) => isAllowedPermission(permission));
 
-  if (ask) { askBeforeSharing(ses, ask); return; }
+  if (askToShare) { shareWhatWasChosen(ses, chosen); return; }
 
-  // Screen share — desktopCapturer.getSources triggers the Wayland portal picker.
+  // Screen share: desktopCapturer.getSources triggers the Wayland portal picker. A Mac shows its
+  // own instead (`useSystemPicker`) and never gets to this.
   ses.setDisplayMediaRequestHandler(
     (_request, callback) => {
       try {
@@ -57,7 +88,7 @@ export function configureSession(ses: Session, ask: AskToShare | undefined): voi
 }
 
 /**
- * Asked as part of the permission, which comes just before Electron wants to know what to share.
+ * Loft asks as part of the permission, which comes just before Electron wants to know what to share.
  * A refusal there reaches the page as the error Chrome gives when the user cancels, which the
  * services take quietly. Refusing a step later gives them a different one, and they report a
  * fault.
@@ -67,21 +98,7 @@ export function configureSession(ses: Session, ask: AskToShare | undefined): voi
  * user chose a window, and nothing here tells the two ways apart. In Chrome that way needs an
  * extension, so the services' web versions have no use for it.
  */
-function askBeforeSharing(ses: Session, ask: AskToShare): void {
-  const chosen = new WeakMap<WebContents, Streams>();
-
-  ses.setPermissionRequestHandler((asker, permission, callback, details) => {
-    if (permission !== 'display-capture') { callback(isAllowedPermission(permission)); return; }
-    const sound = 'mediaTypes' in details && details.mediaTypes?.includes('audio') === true;
-    ask(asker, sound).then(
-      (streams) => {
-        if (streams) chosen.set(asker, streams);
-        callback(streams !== undefined);
-      },
-      (err) => { console.error('Could not ask what to share:', err); callback(false); },
-    );
-  });
-
+function shareWhatWasChosen(ses: Session, chosen: WeakMap<WebContents, Streams>): void {
   ses.setDisplayMediaRequestHandler((request, callback) => {
     const asker = request.frame ? webContents.fromFrame(request.frame) : undefined;
     const streams = asker && chosen.get(asker);

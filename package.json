@@ -24,6 +24,7 @@
     "dev:refresh": "npm run build && node scripts/devProfile.mjs --refresh",
     "dev:live": "npm run build && node scripts/devProfile.mjs --live",
     "dist": "npm run build && electron-builder --linux",
+    "dist:mac": "npm run build && electron-builder --mac",
     "whatsapp": "npm run build && node scripts/start.mjs --service=whatsapp",
     "messenger": "npm run build && node scripts/start.mjs --service=messenger",
     "slack": "npm run build && node scripts/start.mjs --service=slack",

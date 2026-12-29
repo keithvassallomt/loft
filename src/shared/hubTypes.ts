@@ -45,7 +45,7 @@ export interface HubKind {
  * (autostartFixFor), because only main knows whether this is a Flatpak and which desktop it
  * is running on; the wording lives in the renderer with the rest of the UI copy.
  */
-export type AutostartFix = 'gnome' | 'flatpak' | 'native' | 'windows';
+export type AutostartFix = 'gnome' | 'flatpak' | 'native' | 'windows' | 'macos';
 
 /** Settings that exist only on some systems. False means: leave it out. */
 export interface HubFeatures {

@@ -151,7 +151,7 @@ function page(kind: string, extra: Record<string, unknown> = {}) {
     on: Record<string, Set<() => void>> = {};
     addEventListener(ev: string, cb: () => void) { (this.on[ev] ??= new Set()).add(cb); }
     removeEventListener(ev: string, cb: () => void) { this.on[ev]?.delete(cb); }
-    play() { this.heard++; this.paused = false; return this.refuses ? Promise.reject(this.refuses) : Promise.resolve(); }
+    play() { if (!this.muted) this.heard++; this.paused = false; return this.refuses ? Promise.reject(this.refuses) : Promise.resolve(); }
     pause() { this.paused = true; for (const cb of [...this.on.pause ?? []]) cb(); }
   }
   class Orig { static permission = 'granted'; }
@@ -307,8 +307,44 @@ describe('ringtones', () => {
     expect(ring.muted).toBe(false);
     ring.play();
     expect(ring.heard).toBe(1);
+    ring.pause();
     on['service:dnd']({}, false);
     ring.play();
     expect(ring.heard).toBe(2);
+  });
+
+  // A Focus on a Mac can let Loft through, so the call may be on screen although nothing rings.
+  it('mark a call also while Do Not Disturb keeps them silent', async () => {
+    const messenger = page('messenger');
+    messenger.on['service:dnd']({}, true);
+    const ring = messenger.sound({ loop: true });
+    ring.play();
+    new messenger.win.Notification('Incoming video chat', {});
+    await settle(20_000);
+    expect(ring.heard).toBe(0);
+    expect(messenger.told()).toEqual([['Incoming video chat', true]]);
+    ring.pause();
+    await settle(BREAK_MS);
+    expect(messenger.told()).toEqual([['Incoming video chat', true], 'over']);
+
+    const listeners: Array<() => void> = [];
+    const disconnect = vi.fn();
+    const element = page('element', {
+      AudioBufferSourceNode: class {
+        loop = false; buffer = { duration: 2 }; disconnect = disconnect;
+        start() {} addEventListener(_ev: string, cb: () => void) { listeners.push(cb); }
+      },
+    });
+    element.on['service:dnd']({}, true);
+    new element.win.Notification('Room', {});
+    const tone = new element.win.AudioBufferSourceNode();
+    tone.loop = true;
+    tone.start();
+    await settle();
+    expect(disconnect).toHaveBeenCalled();
+    expect(element.told()).toEqual([['Room', false], ['Room', true]]);
+    for (const stopped of listeners) stopped();
+    await settle(BREAK_MS);
+    expect(element.told()[2]).toBe('over');
   });
 });

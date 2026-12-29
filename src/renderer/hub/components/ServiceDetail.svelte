@@ -106,6 +106,9 @@
         <code>flatpak permission-set background background chat.loft.Loft yes</code>
       {:else if hubState.globals.autostartFix === 'windows'}
         Turn Loft on in Windows Settings, under Apps → Startup.
+      {:else if hubState.globals.autostartFix === 'macos'}
+        To allow it, choose “Disabled” here and then “On login” again. If this message stays, turn
+        Loft on in System Settings, under General → Login Items &amp; Extensions.
       {:else}
         Loft could not write its autostart entry. Check that
         <code>~/.config/autostart</code> exists and is writable.

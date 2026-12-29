@@ -86,10 +86,15 @@ export class TrayModel {
   iconOverlay(): OverlayKind {
     const running = this.services.filter((s) => s.running);
     const allMuted = this.globalDnd || (running.length > 0 && running.every((s) => s.dnd));
-    const totalUnread = this.globalDnd
-      ? 0
-      : running.filter((s) => !s.dnd).reduce((n, s) => n + Math.max(0, s.badge), 0);
-    return overlayFor(totalUnread, allMuted);
+    return overlayFor(this.unreadTotal(), allMuted);
+  }
+
+  /** Everything unread in the services that may ask for attention. */
+  unreadTotal(): number {
+    if (this.globalDnd) return 0;
+    return this.services
+      .filter((s) => s.running && !s.dnd)
+      .reduce((n, s) => n + Math.max(0, s.badge), 0);
   }
 
   /** A fresh snapshot of the menu state: global DND + running vs available sections. */

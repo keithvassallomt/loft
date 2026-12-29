@@ -1,5 +1,6 @@
 import type { Platform, PlatformBasics } from './types';
 import { linuxBasics } from './linux/basics';
+import { macosBasics } from './macos/basics';
 import { windowsBasics } from './windows/basics';
 
 interface System {
@@ -19,12 +20,17 @@ const windows: System = {
   create: () => (require('./windows') as typeof import('./windows')).createWindowsPlatform(),
 };
 
+const macos: System = {
+  basics: macosBasics,
+  create: () => (require('./macos') as typeof import('./macos')).createMacosPlatform(),
+};
+
 /**
  * Which system Loft is on. Decided here, once, and nowhere else: everything outside this
  * folder asks for "the tray" or "notifications" and never checks the system itself
  * (tests/platformBoundary.test.ts).
  */
-const system: System = process.platform === 'win32' ? windows : linux;
+const system: System = { win32: windows, darwin: macos }[process.platform as string] ?? linux;
 
 export const basics: PlatformBasics = system.basics;
 

@@ -3,13 +3,19 @@ document.getElementById('zoom-in')!.addEventListener('click', () => window.loft.
 document.getElementById('zoom-out')!.addEventListener('click', () => window.loft.zoomOut());
 document.getElementById('close')!.addEventListener('click', () => window.loft.close());
 
-// Minimize and maximize: hidden until main says this system's title bars have them.
+// The title bar starts with ✕ alone. Main says so where a system has other buttons.
 const minimizeEl = document.getElementById('minimize') as HTMLButtonElement;
 const maximizeEl = document.getElementById('maximize') as HTMLButtonElement;
 const maximizeShape = document.getElementById('maximize-shape')!;
 minimizeEl.addEventListener('click', () => window.loft.minimize());
 maximizeEl.addEventListener('click', () => window.loft.toggleMaximize());
-window.loft.onSetWindowButtons(({ maximized }) => {
+window.loft.onSetWindowButtons((state) => {
+  if (state.kind === 'system') {
+    document.body.classList.add('system-buttons');
+    document.body.classList.toggle('full-screen', state.fullScreen);
+    return;
+  }
+  const { maximized } = state;
   document.body.classList.add('window-buttons');
   minimizeEl.hidden = maximizeEl.hidden = false;
   maximizeEl.title = maximized ? 'Restore' : 'Maximize';

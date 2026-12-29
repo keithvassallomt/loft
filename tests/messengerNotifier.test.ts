@@ -46,13 +46,8 @@ describe('MessengerNotifier', () => {
     expect(n.scan(doc(row('/messages/t/7', 'Gus', 'hello')))).toEqual([]);     // draft cleared
     expect(n.scan(doc(row('/messages/t/7', 'Gus', 'new one'))).length).toBe(1); // real news
   });
-  it('skips muted conversations and honours DND silent-add', () => {
-    let t = 5000;
-    const n = new MessengerNotifier({ graceMs: 0, now: () => t });
+  it('skips muted conversations', () => {
+    const n = new MessengerNotifier({ graceMs: 0, now: () => 5000 });
     expect(n.scan(doc(row('/messages/t/4', 'D', 'x', { muted: true })))).toEqual([]);
-    n.setDnd(true);
-    expect(n.scan(doc(row('/messages/t/5', 'E', 'x')))).toEqual([]); // DND → silent-add
-    n.setDnd(false);
-    expect(n.scan(doc(row('/messages/t/5', 'E', 'x')))).toEqual([]); // already tracked → no burst
   });
 });

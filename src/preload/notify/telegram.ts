@@ -2,7 +2,6 @@ import type { NotifyPayload } from './messenger';
 
 export class TelegramNotifier {
   private notified = new Map<string, string>();
-  private dnd = false;
   private readonly loadTime: number;
   private readonly graceMs: number;
   private readonly now: () => number;
@@ -12,8 +11,6 @@ export class TelegramNotifier {
     this.graceMs = opts.graceMs ?? 15_000;
     this.loadTime = this.now();
   }
-
-  setDnd(v: boolean): void { this.dnd = v; }
 
   scan(doc: Document): NotifyPayload[] {
     const out: NotifyPayload[] = [];
@@ -43,8 +40,8 @@ export class TelegramNotifier {
       if (this.notified.get(key) === fp) continue;
 
       const inGrace = this.now() - this.loadTime < this.graceMs;
-      this.notified.set(key, fp);            // record in all paths (grace/DND/emit)
-      if (inGrace || this.dnd) continue;
+      this.notified.set(key, fp);
+      if (inGrace) continue;
 
       const payload = this.extract(row, key);
       if (payload) out.push(payload);

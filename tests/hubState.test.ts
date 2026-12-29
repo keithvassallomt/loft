@@ -110,7 +110,7 @@ describe('buildHubState', () => {
   });
 
   it('tells the settings page what this system has, and nothing more about it', () => {
-    const features = { trayStyles: false, launchers: false, windowButtons: true };
+    const features = { trayStyles: false, launchers: false, windowButtons: 'all' };
     expect(buildHubState({ ...base({ services: {} }), features }).globals.features)
       .toEqual({ trayStyles: false, launchers: false });
   });

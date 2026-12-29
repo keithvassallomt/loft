@@ -1,7 +1,6 @@
-import type { OverlayKind } from '../../../tray/overlay';
+import type { OverlayKind } from './overlay';
 
-/** How much bigger than 16 pixels Windows draws tray icons at this display scale. */
-export const trayIconSize = (scaleFactor: number): number => Math.round(16 * scaleFactor);
+type Colour = readonly [red: number, green: number, blue: number];
 
 /** Red for unread messages and grey for Do Not Disturb, the same as on Linux. */
 const COLOURS = { unread: [0xe0, 0x1b, 0x24], dnd: [0x88, 0x88, 0x88] } as const;
@@ -9,13 +8,15 @@ const COLOURS = { unread: [0xe0, 0x1b, 0x24], dnd: [0x88, 0x88, 0x88] } as const
 /**
  * Draw the unread dot or the Do Not Disturb dash in the bottom right corner.
  *
- * Windows draws tray icons far smaller than most Linux panels do, so the marks take up more
- * of the icon here, and a clear gap around them keeps them apart from the logo.
+ * Windows and the Mac draw tray icons far smaller than most Linux panels do, so the marks take
+ * up more of the icon here, and a clear gap around them keeps them apart from the logo.
  *
  * `pixels` is what `nativeImage.toBitmap()` returns: blue, green, red, alpha, with the colours
  * already multiplied by alpha. Changed in place.
  */
-export function drawTrayOverlay(pixels: Buffer, size: number, kind: OverlayKind): void {
+export function drawTrayOverlay(
+  pixels: Buffer, size: number, kind: OverlayKind, colour?: Colour,
+): void {
   if (kind === 'none') return;
   const radius = size * 0.25;
   const cx = size - radius;
@@ -24,7 +25,7 @@ export function drawTrayOverlay(pixels: Buffer, size: number, kind: OverlayKind)
   const halfHeight = kind === 'dnd' ? size * 0.11 : radius;
   const halfLine = kind === 'dnd' ? radius - halfHeight : 0;
   const gap = Math.max(1, size / 16);
-  const [r, g, b] = COLOURS[kind];
+  const [r, g, b] = colour ?? COLOURS[kind];
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {

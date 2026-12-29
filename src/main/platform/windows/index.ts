@@ -1,11 +1,12 @@
-import { app, BrowserWindow, Notification } from 'electron';
+import { app, BrowserWindow, Menu, Notification } from 'electron';
+import { startMessagingServer } from '../../messagingServer';
 import { createNotifications } from '../../notifications';
 import { createScreenPicker } from '../../screenPicker';
 import type { Platform } from '../types';
 import { createAutostart, createStoreAutostart } from './autostart';
 import { createFront } from './front';
 import { createHelper } from './helper';
-import { startMessagingPipe } from './messagingPipe';
+import { pipePath } from './messagingPipe';
 import { createToasts, type Toasts } from './toasts';
 import { startTray } from './tray';
 
@@ -39,8 +40,11 @@ export function createWindowsPlatform(): Platform {
 
   return {
     features: {
-      windowButtons: true, placesWindows: true, trayStyles: false, launchers: false,
+      windowButtons: 'all', placesWindows: true, trayStyles: false, launchers: false,
     },
+
+    // Loft's windows have no frame, so a menu bar would have nowhere to go.
+    setAppMenu: () => Menu.setApplicationMenu(null),
 
     // Windows leaves a hidden window out of the taskbar and Alt+Tab by itself.
     windows: {
@@ -51,6 +55,8 @@ export function createWindowsPlatform(): Platform {
     },
 
     autostart,
+    // Both kinds of entry say `--minimized`.
+    startedAtLogin: () => false,
 
     // Windows apps don't add their own Start menu entries for parts of themselves, and the
     // installer makes Loft's.
@@ -80,7 +86,7 @@ export function createWindowsPlatform(): Platform {
 
     startStatusLine: () => undefined,
 
-    askToShare: createScreenPicker(),
+    recording: { askToShare: createScreenPicker() },
 
     // Chromium follows the Windows setting by itself, while Loft runs too.
     watchTheme: () => ({ stop: () => {} }),
@@ -90,7 +96,7 @@ export function createWindowsPlatform(): Platform {
     // panels use those.
     async startRemoteControl(deps, messaging) {
       try {
-        await startMessagingPipe(messaging);
+        await startMessagingServer(messaging, pipePath());
       } catch (err) {
         console.error('Connected Apps will not work, as Loft could not open its pipe:', err);
       }

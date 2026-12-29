@@ -16,7 +16,6 @@ const TEXT_NODE = 3;
 export class MessengerNotifier {
   private notified = new Map<string, string>();
   private avatarCache = new Map<string, string>();
-  private dnd = false;
   private readonly loadTime: number;
   private readonly graceMs: number;
   private readonly now: () => number;
@@ -26,8 +25,6 @@ export class MessengerNotifier {
     this.graceMs = opts.graceMs ?? 15_000;
     this.loadTime = this.now();
   }
-
-  setDnd(v: boolean): void { this.dnd = v; }
 
   scan(doc: Document): NotifyPayload[] {
     const out: NotifyPayload[] = [];
@@ -55,8 +52,8 @@ export class MessengerNotifier {
       if (this.notified.get(href) === fp) continue;
 
       const inGrace = this.now() - this.loadTime < this.graceMs;
-      this.notified.set(href, fp);            // record in all paths (grace/DND/emit)
-      if (inGrace || this.dnd) continue;
+      this.notified.set(href, fp);
+      if (inGrace) continue;
 
       if (payload) out.push(payload);
     }

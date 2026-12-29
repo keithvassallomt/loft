@@ -75,7 +75,7 @@ export async function createNotifications(
   deps: NotificationsDeps,
   backend: NotificationsBackend,
 ): Promise<Notifications> {
-  const gate = new NotificationGate();
+  const gate = new NotificationGate(backend.systemHoldsBack);
   const knownIds = new Set<string>();
   // The gate itself tracks focused/visible per id but doesn't expose read-back;
   // mirror them here so pushHidden can be recomputed from both at once.
@@ -83,6 +83,7 @@ export async function createNotifications(
   const visible = new Map<string, boolean>();
   const active = new Map<string, boolean>();
 
+  let begun = false;
   let server: NotificationServer | undefined;
   try {
     server = await backend.connect();
@@ -119,7 +120,7 @@ export async function createNotifications(
     for (const [key, call] of [...calls]) if (which(call.service)) endCall(key);
   };
   /** Somebody who switches Do Not Disturb on while a call rings means that call. */
-  const quietCalls = (): void => endCalls((service) => gate.effectiveDnd(service));
+  const quietCalls = (): void => endCalls((service) => gate.holdsBack(service));
 
   server?.onActionDefault((notifId) => {
     const m = pending.get(notifId);
@@ -283,6 +284,8 @@ export async function createNotifications(
     },
 
     registerService(id) {
+      if (!begun) backend.begin?.();
+      begun = true;
       knownIds.add(id);
       deps.pushDnd(id, gate.effectiveDnd(id));
       recomputeHidden(id);

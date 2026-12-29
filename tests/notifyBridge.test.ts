@@ -101,30 +101,26 @@ describe('startNotifyBridge routing', () => {
     expect(win.location.href).toBe(before);
   });
 
-  it('routes service:dnd to messenger/telegram/soundGate', () => {
-    // Spy on the real prototypes before creating instances
-    const messengerSetDndSpy = vi.spyOn(MessengerNotifier.prototype, 'setDnd');
-    const telegramSetDndSpy = vi.spyOn(TelegramNotifier.prototype, 'setDnd');
-
-    // Test messenger service: messenger exists, telegram does not
-    const { win: win1, doc: doc1, ipc: ipc1, handlers: handlers1 } = fakeEnv();
-    startNotifyBridge('messenger', { ipc: ipc1, win: win1, doc: doc1 });
-    handlers1['service:dnd']({}, true);
-    expect(messengerSetDndSpy).toHaveBeenCalledWith(true);
-    expect(telegramSetDndSpy).not.toHaveBeenCalled();
-
-    messengerSetDndSpy.mockClear();
-    telegramSetDndSpy.mockClear();
-
-    // Test telegram service: telegram exists, messenger does not
-    const { win: win2, doc: doc2, ipc: ipc2, handlers: handlers2 } = fakeEnv();
-    startNotifyBridge('telegram', { ipc: ipc2, win: win2, doc: doc2 });
-    handlers2['service:dnd']({}, false);
-    expect(telegramSetDndSpy).toHaveBeenCalledWith(false);
-    expect(messengerSetDndSpy).not.toHaveBeenCalled();
-
-    messengerSetDndSpy.mockRestore();
-    telegramSetDndSpy.mockRestore();
+  it('tells main about new Messenger and Telegram messages during Do Not Disturb too', () => {
+    // On a Mac the system decides which of them to show, so none may be lost here.
+    for (const [id, Notifier] of [['messenger', MessengerNotifier], ['telegram', TelegramNotifier]] as const) {
+      vi.useFakeTimers();
+      vi.stubGlobal('MutationObserver', class { observe(): void {} });
+      const scan = vi.spyOn(Notifier.prototype, 'scan')
+        .mockReturnValueOnce([{ sender: 'Ann', body: 'hi', icon: '', href: '/t/1' }]).mockReturnValue([]);
+      try {
+        const { win, doc, ipc, handlers } = fakeEnv();
+        doc.body = {};
+        startNotifyBridge(id, { ipc, win, doc });
+        handlers['service:dnd']({}, true);
+        vi.advanceTimersByTime(3000);
+        expect(ipc.send).toHaveBeenCalledWith('service:notify', { title: 'Ann', body: 'hi', icon: '', href: '/t/1' });
+      } finally {
+        scan.mockRestore();
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+      }
+    }
   });
 
   it('routes service:visibility to override and soundGate', () => {

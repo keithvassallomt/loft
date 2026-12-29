@@ -7,8 +7,10 @@ import { computeLayout } from './layout';
 import { formatWindowTitle } from './serviceTitle';
 import { createServiceView, type ServiceView } from './serviceView';
 import type { ServiceHost } from './serviceHost';
-import type { AskToShare } from './session';
-import { openingBounds, placeWindow, watchSize, windowButtons, type WindowPlace } from './windowPlacement';
+import type { RecordingRules } from './session';
+import {
+  openingBounds, placeWindow, watchSize, windowButtons, windowFrame, type WindowPlace,
+} from './windowPlacement';
 
 /**
  * A detached host: one BrowserWindow showing exactly one service, with our own
@@ -42,7 +44,7 @@ export function createServiceWindow(
     minimized: boolean;
     onQuit: () => boolean;
     place: WindowPlace;
-    askToShare: AskToShare | undefined;
+    recording: RecordingRules;
     view?: ServiceView;
     /** Called after bounds/zoom land in the in-memory config, so main can flush them to
      *  disk while the app is alive. The session-end signal handler cannot write anything
@@ -54,7 +56,7 @@ export function createServiceWindow(
 
   const window = new BrowserWindow({
     ...openingBounds(saved, opts.place.workAreas()),
-    frame: false,
+    ...windowFrame(opts.place),
     show: false,
     title: def.displayName,
   });
@@ -93,7 +95,7 @@ export function createServiceWindow(
   });
   titlebar.webContents.loadFile(join(__dirname, '../renderer/titlebar/index.html'));
 
-  const sv = opts.view ?? createServiceView(def, cfg, opts.askToShare);
+  const sv = opts.view ?? createServiceView(def, cfg, opts.recording);
 
   const relayout = (): void => {
     const [w, h] = window.getContentSize();

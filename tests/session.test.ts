@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 const { byFrame } = vi.hoisted(() => ({ byFrame: new Map<unknown, unknown>() }));
 vi.mock('electron', () => ({ webContents: { fromFrame: (frame: unknown) => byFrame.get(frame) } }));
 
-import { configureSession, isAllowedPermission, type AskToShare } from '../src/main/session';
+import { configureSession, isAllowedPermission, type AskToShare, type RecordingRules } from '../src/main/session';
 
 describe('isAllowedPermission', () => {
   it('allows media and notifications (call-critical)', () => {
@@ -18,7 +18,7 @@ describe('isAllowedPermission', () => {
 });
 
 /** Goes through a session the way Electron does: the permission first, then what to share. */
-function setUp(ask: AskToShare | undefined) {
+function setUp(rules: RecordingRules) {
   type Handler = (...args: unknown[]) => void;
   let permission!: Handler;
   let display!: Handler;
@@ -28,7 +28,7 @@ function setUp(ask: AskToShare | undefined) {
     setPermissionRequestHandler: (h: Handler) => { permission = h; },
     setPermissionCheckHandler: () => {},
     setDisplayMediaRequestHandler: (h: Handler, o: unknown) => { display = h; options = o; },
-  } as never, ask);
+  } as never, rules);
   const page = (): { frame: object } => {
     const wc = { frame: {} };
     byFrame.set(wc.frame, wc);
@@ -46,14 +46,14 @@ const WINDOW = { video: { id: 'window:42:0', name: 'Notepad' } };
 
 describe('sharing the screen where Loft has to ask', () => {
   it('shares what the user chose', async () => {
-    const s = setUp(async () => WINDOW);
+    const s = setUp({ askToShare: async () => WINDOW });
     const page = s.page();
     expect(await s.allowed(page)).toBe(true);
     expect(await s.streams(page.frame)).toEqual(WINDOW);
   });
 
   it('refuses the permission when the user cancels, and shares nothing', async () => {
-    const s = setUp(async () => undefined);
+    const s = setUp({ askToShare: async () => undefined });
     const page = s.page();
     expect(await s.allowed(page)).toBe(false);
     expect(await s.streams(page.frame)).toBeNull();
@@ -61,7 +61,7 @@ describe('sharing the screen where Loft has to ask', () => {
 
   it('refuses when asking failed', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const s = setUp(async () => { throw new Error('no picker'); });
+    const s = setUp({ askToShare: async () => { throw new Error('no picker'); } });
     expect(await s.allowed(s.page())).toBe(false);
     expect(error).toHaveBeenCalled();
     error.mockRestore();
@@ -69,7 +69,7 @@ describe('sharing the screen where Loft has to ask', () => {
 
   it('uses a choice once, and only for the page it was made for', async () => {
     const answers = [SCREEN, WINDOW];
-    const s = setUp(async () => answers.shift());
+    const s = setUp({ askToShare: async () => answers.shift() });
     const [one, two] = [s.page(), s.page()];
     await s.allowed(one);
     await s.allowed(two);
@@ -81,7 +81,7 @@ describe('sharing the screen where Loft has to ask', () => {
 
   it('says whether the page wants sound', async () => {
     const ask = vi.fn<AskToShare>(async () => SCREEN);
-    const s = setUp(ask);
+    const s = setUp({ askToShare: ask });
     const page = s.page();
     await s.allowed(page);
     await s.allowed(page, 'display-capture', ['video', 'audio']);
@@ -90,7 +90,7 @@ describe('sharing the screen where Loft has to ask', () => {
 
   it('asks about nothing else', async () => {
     const ask = vi.fn<AskToShare>(async () => undefined);
-    const s = setUp(ask);
+    const s = setUp({ askToShare: ask });
     expect(await s.allowed(s.page(), 'media')).toBe(true);
     expect(await s.allowed(s.page(), 'geolocation')).toBe(false);
     expect(ask).not.toHaveBeenCalled();
@@ -99,8 +99,29 @@ describe('sharing the screen where Loft has to ask', () => {
 
 describe('sharing the screen where the desktop asks', () => {
   it('allows it straight away and leaves the choice to the desktop', async () => {
-    const s = setUp(undefined);
+    const s = setUp({});
     expect(await s.allowed(s.page())).toBe(true);
     expect(s.options()).toEqual({ useSystemPicker: true });
+  });
+});
+
+describe('the microphone and the camera where the system has a say', () => {
+  it('asks for what the page wants, and gives the page the answer', async () => {
+    let answer = true;
+    const ask = vi.fn(async () => answer);
+    const s = setUp({ askForDevices: ask });
+    expect(await s.allowed(s.page(), 'media', ['audio'])).toBe(true);
+    answer = false;
+    expect(await s.allowed(s.page(), 'media', ['audio', 'video'])).toBe(false);
+    expect(ask.mock.calls).toEqual([[['microphone']], [['microphone', 'camera']]]);
+  });
+
+  it('asks about nothing else', async () => {
+    const ask = vi.fn(async () => false);
+    const s = setUp({ askForDevices: ask });
+    expect(await s.allowed(s.page())).toBe(true);
+    expect(await s.allowed(s.page(), 'notifications')).toBe(true);
+    expect(await s.allowed(s.page(), 'geolocation')).toBe(false);
+    expect(ask).not.toHaveBeenCalled();
   });
 });
