@@ -1,6 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
+import { mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
-  avatarCacheKey, parseDataUri, isFresh, resolveAvatar, AVATAR_TTL_MS,
+  avatarCacheKey, deleteAvatars, parseDataUri, isFresh, resolveAvatar, AVATAR_TTL_MS,
 } from '../src/main/notifications/avatars';
 
 const PNG_1x1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -16,12 +19,11 @@ function fakeDeps(over: Partial<Parameters<typeof resolveAvatar>[1]> = {}) {
 }
 
 describe('avatar pure helpers', () => {
-  it('cache key is stable and hashes long data URIs by prefix', () => {
+  it('tells apart two pictures that begin alike', () => {
     expect(avatarCacheKey('https://x/a.png')).toBe(avatarCacheKey('https://x/a.png'));
-    const long = 'data:image/png;base64,' + 'A'.repeat(5000);
-    const long2 = 'data:image/png;base64,' + 'A'.repeat(200 - 'data:image/png;base64,'.length) + 'B'.repeat(5000);
-    // First 200 chars identical → same key despite different tails.
-    expect(avatarCacheKey(long)).toBe(avatarCacheKey(long2));
+    const start = 'data:image/jpeg;base64,' + 'A'.repeat(5000);
+    expect(avatarCacheKey(start + 'B')).toBe(avatarCacheKey(start + 'B'));
+    expect(avatarCacheKey(start + 'B')).not.toBe(avatarCacheKey(start + 'C'));
   });
   it('parses data URIs and rejects malformed ones', () => {
     expect(parseDataUri(PNG_1x1)?.length).toBeGreaterThan(0);
@@ -67,5 +69,33 @@ describe('resolveAvatar', () => {
     expect(p).toMatch(/^\/cache\//);
     expect(d.fetch).not.toHaveBeenCalled();
     expect(d.writeFile).not.toHaveBeenCalled();
+  });
+});
+
+describe('deleteAvatars', () => {
+  let dir: string;
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'loft-avatars-')); });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const save = (name: string, savedAt: number): void => {
+    writeFileSync(join(dir, name), 'x');
+    utimesSync(join(dir, name), savedAt / 1000, savedAt / 1000);
+  };
+
+  it('deletes the pictures saved before then, and nothing else', () => {
+    save('loft-avatar-old', 1_000_000);
+    save('loft-avatar-new', 3_000_000);
+    save('something-else', 1_000_000);
+    deleteAvatars(2_000_000, dir);
+    expect(readdirSync(dir).sort()).toEqual(['loft-avatar-new', 'something-else']);
+  });
+  it('deletes every picture when asked to', () => {
+    save('loft-avatar-old', 1_000_000);
+    save('loft-avatar-new', Date.now());
+    deleteAvatars(Infinity, dir);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+  it('does nothing before the first picture', () => {
+    expect(() => deleteAvatars(Infinity, join(dir, 'missing'))).not.toThrow();
   });
 });

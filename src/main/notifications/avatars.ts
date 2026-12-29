@@ -1,16 +1,47 @@
 import { createHash } from 'node:crypto';
+import { readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { dataHome as defaultDataHome } from '../paths';
 
 export const AVATAR_TTL_MS = 3_600_000;
 
+/** A notification may show its picture again for as long as it exists. Windows keeps one for three days. */
+export const AVATAR_KEEP_MS = 3 * 24 * 3_600_000;
+
+const PREFIX = 'loft-avatar-';
+
 export function avatarCacheDir(dataHome?: string): string {
   return join(dataHome || defaultDataHome(), 'loft', 'avatars');
 }
 
+/**
+ * Takes all of a data URI, however long. JPEGs from the same encoder begin alike, so a part of it
+ * can stand for several people, and one would get another's picture.
+ */
 export function avatarCacheKey(input: string): string {
-  const seed = input.startsWith('data:') ? input.slice(0, 200) : input;
-  return createHash('sha1').update(seed).digest('hex');
+  return createHash('sha1').update(input).digest('hex');
+}
+
+/**
+ * Delete the pictures saved before a point in time (`Infinity` for all of them). Their names don't
+ * say whose or which service's they are.
+ */
+export function deleteAvatars(savedBefore: number, cacheDir: string = avatarCacheDir()): void {
+  let names: string[];
+  try {
+    names = readdirSync(cacheDir);
+  } catch {
+    return; // no picture was ever saved
+  }
+  for (const name of names) {
+    if (!name.startsWith(PREFIX)) continue;
+    const path = join(cacheDir, name);
+    try {
+      if (statSync(path).mtimeMs < savedBefore) rmSync(path, { force: true });
+    } catch (err) {
+      console.error('Could not delete a notification picture; trying again later:', err);
+    }
+  }
 }
 
 /** Decode a `data:[mime];base64,<data>` URI to bytes; null if not a base64 data URI with a comma. */
@@ -44,7 +75,7 @@ export async function resolveAvatar(
 ): Promise<string | undefined> {
   if (!icon) return undefined;
 
-  const cachePath = join(cacheDir, `loft-avatar-${avatarCacheKey(icon)}`);
+  const cachePath = join(cacheDir, `${PREFIX}${avatarCacheKey(icon)}`);
   const mtime = deps.statMtimeMs(cachePath);
   if (mtime !== null && isFresh(mtime, deps.now(), AVATAR_TTL_MS)) return cachePath;
 

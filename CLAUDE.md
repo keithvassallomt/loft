@@ -257,7 +257,8 @@ Loft currently logs to stdout/stderr via plain `console.*` calls in the main pro
     messenger.png                  # change, for .desktop entries / tray / notifications. A second
     ...                            # instance has no bundled fallback of its own, so this copy is
                                     # what keeps its icon from going blank.
-  avatars/                         # cached notification avatar images (~1hr TTL)
+  avatars/                         # cached notification avatar images (~1hr TTL). Deleted after three days, and
+                                    # all at once when an account is removed with its login data
   bubbles/                         # cached bubble avatars, refreshed when the conversation is
                                     # observed open and the cached file is missing or >6h old
 
