@@ -8,6 +8,7 @@ import { appMenuTemplate } from './appMenu';
 import { createAutostart } from './autostart';
 import { createDeviceAccess } from './devices';
 import { createFocus, type FocusModule } from './focus';
+import { startMessagingSocket } from './messagingSocket';
 import { createToasts } from './toasts';
 import { startTray } from './tray';
 
@@ -29,7 +30,7 @@ async function explainRefusal(device: RecordingDevice): Promise<void> {
   }
 }
 
-/** macOS 15 and later, on Apple silicon. Connected Apps are still to come (backlog.md). */
+/** macOS 15 and later, on Apple silicon. */
 export function createMacosPlatform(): Platform {
   const toasts = createToasts(Notification, (path) => {
     const picture = nativeImage.createFromPath(path);
@@ -55,7 +56,8 @@ export function createMacosPlatform(): Platform {
       Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate(actions)));
     },
 
-    // Showing a window also brings Loft to the front here, and a hidden one is in no switcher.
+    // Showing a window also brings Loft to the front here, even when another program asked for it
+    // (tried on macOS 27.2). A hidden one is in no switcher.
     windows: {
       focus: () => {},
       hide: () => {},
@@ -109,9 +111,15 @@ export function createMacosPlatform(): Platform {
     // Chromium follows the Mac's setting by itself, while Loft runs too.
     watchTheme: () => ({ stop: () => {} }),
 
-    // Until Connected Apps are here, this is only for clicks on notifications from before Loft was
-    // started. One of those may be what started it.
-    async startRemoteControl(deps) {
+    // Connected Apps, and clicks on old notifications: requests from outside, which may be what
+    // started Loft. The services have no objects of their own here, as only the Linux desktops'
+    // panels use those.
+    async startRemoteControl(deps, messaging) {
+      try {
+        await startMessagingSocket(messaging);
+      } catch (err) {
+        console.error('Connected Apps will not work, as Loft could not open its socket:', err);
+      }
       toasts.onOldClick(deps.show);
       return { exportInstance: () => {}, unexportInstance: () => {}, announceMessagingEnabled: () => {} };
     },

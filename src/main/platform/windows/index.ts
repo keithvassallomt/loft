@@ -1,11 +1,12 @@
 import { app, BrowserWindow, Menu, Notification } from 'electron';
+import { startMessagingServer } from '../../messagingServer';
 import { createNotifications } from '../../notifications';
 import { createScreenPicker } from '../../screenPicker';
 import type { Platform } from '../types';
 import { createAutostart, createStoreAutostart } from './autostart';
 import { createFront } from './front';
 import { createHelper } from './helper';
-import { startMessagingPipe } from './messagingPipe';
+import { pipePath } from './messagingPipe';
 import { createToasts, type Toasts } from './toasts';
 import { startTray } from './tray';
 
@@ -95,7 +96,7 @@ export function createWindowsPlatform(): Platform {
     // panels use those.
     async startRemoteControl(deps, messaging) {
       try {
-        await startMessagingPipe(messaging);
+        await startMessagingServer(messaging, pipePath());
       } catch (err) {
         console.error('Connected Apps will not work, as Loft could not open its pipe:', err);
       }

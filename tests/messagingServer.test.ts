@@ -1,11 +1,13 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { MessagingError, type Messaging } from '../src/main/messaging';
-import { answerLine, MAX_LINE, pipePath, startMessagingPipe } from '../src/main/platform/windows/messagingPipe';
+import { answerLine, MAX_LINE, startMessagingServer } from '../src/main/messagingServer';
+import { startMessagingSocket } from '../src/main/platform/macos/messagingSocket';
+import { pipePath } from '../src/main/platform/windows/messagingPipe';
 
 function fake(over: Partial<Messaging> = {}): Messaging {
   return {
@@ -22,7 +24,7 @@ const ask = (m: Messaging, request: unknown) =>
   answerLine(m, Buffer.from(typeof request === 'string' ? request : JSON.stringify(request)));
 const send = { id: 1, method: 'Send', params: { token: 't', account: 'slack', key: 'D1', text: 'Ħello 👋\nline two' } };
 
-describe('a request over the pipe', () => {
+describe('a request in JSON', () => {
   it('reaches the same calls as D-Bus, with the arguments in the right places', async () => {
     const m = fake();
     expect(await ask(m, { id: 1, method: 'Status' })).toEqual({ id: 1, result: { version: 1, enabled: true } });
@@ -85,7 +87,7 @@ describe('a request over the pipe', () => {
   });
 });
 
-describe('the pipe', () => {
+describe('the way in for other programs', () => {
   const open: Array<() => void> = [];
   afterEach(() => { for (const f of open.splice(0).reverse()) f(); });
 
@@ -94,7 +96,7 @@ describe('the pipe', () => {
     const dir = mkdtempSync(join(tmpdir(), 'loft-pipe-'));
     open.push(() => rmSync(dir, { recursive: true, force: true }));
     const path = process.platform === 'win32' ? `\\\\.\\pipe\\loft-test-${process.pid}-${Date.now()}` : join(dir, 's');
-    const server = await startMessagingPipe(m, path);
+    const server = await startMessagingServer(m, path);
     open.push(() => server.close());
     return {
       path,
@@ -108,7 +110,7 @@ describe('the pipe', () => {
     };
   }
 
-  it('has the name of the user in it', () => {
+  it('has the name of the user in it on Windows, where all users share the names', () => {
     expect(pipePath('gail')).toBe('\\\\.\\pipe\\chat.loft.Loft-gail');
   });
 
@@ -160,8 +162,31 @@ describe('the pipe', () => {
     expect(await other.next()).toMatchObject({ id: 1 });
   });
 
+  it('still answers a caller that has said it will ask nothing more, and then hangs up', async () => {
+    let done!: () => void;
+    const { socket, next } = await (await start(fake({ send: () => new Promise<void>((r) => { done = r; }) }))).dial();
+    socket.end(`${JSON.stringify(send)}\n${JSON.stringify({ id: 2, method: 'Status' })}\n`);
+    expect(await next()).toMatchObject({ id: 2 });
+    done();
+    expect(await next()).toEqual({ id: 1, result: {} });
+    expect(await next()).toBe('closed');
+  });
+
+  it.skipIf(process.platform === 'win32')('works on a Mac after a Loft that crashed', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'loft-socket-'));
+    open.push(() => rmSync(dir, { recursive: true, force: true }));
+    const path = join(dir, 's');
+    writeFileSync(path, ''); // what is left of a socket is a file nobody listens on
+    await expect(startMessagingServer(fake(), path)).rejects.toMatchObject({ code: 'EADDRINUSE' });
+    const server = await startMessagingSocket(fake(), path);
+    open.push(() => server.close());
+    const socket = connect(path);
+    await new Promise((r) => socket.once('connect', r));
+    socket.destroy();
+  });
+
   it('says so when another program has the name', async () => {
     const { path } = await start(fake());
-    await expect(startMessagingPipe(fake(), path)).rejects.toMatchObject({ code: 'EADDRINUSE' });
+    await expect(startMessagingServer(fake(), path)).rejects.toMatchObject({ code: 'EADDRINUSE' });
   });
 });

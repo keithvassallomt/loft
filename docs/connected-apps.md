@@ -6,8 +6,8 @@ decision are in the [reply to Ari](ari-messaging-reply.md).
 
 All six services can find, compose and send. Keith has tried each one over D-Bus from a paired terminal.
 
-**Released in Loft 1.2.0,** for Linux. On [Windows](#on-windows) the calls are the same and the way in is different.
-That version isn't out yet.
+**Released in Loft 1.2.0,** for Linux. On [Windows and on a Mac](#on-windows-and-on-a-mac) the calls are the same and
+the way in is different. Those versions aren't out yet.
 
 ## 1. The interface
 
@@ -71,13 +71,17 @@ in English and meant for a log.
 - Loft 1.1.0 and earlier don't have the interface, and answer that it is unknown. After an update, the old version
   keeps running until the user quits Loft and starts it again.
 
-### On Windows
+### On Windows and on a Mac
 
-Windows has no D-Bus, so Loft opens a named pipe there. Everything else in this document applies, unless it is about
-D-Bus.
+Neither has D-Bus, so there an app connects to Loft directly. Everything else in this document applies, unless it is
+about D-Bus.
 
-**The pipe** is `\\.\pipe\chat.loft.Loft-NAME`, where `NAME` is the user's Windows name (`GetUserName`, or
-`%USERNAME%`). Only programs of that user can send anything through it.
+| | Where to connect |
+|---|---|
+| Windows | The named pipe `\\.\pipe\chat.loft.Loft-NAME`, where `NAME` is the user's Windows name (`GetUserName`, or `%USERNAME%`) |
+| Mac | The Unix socket `connected-apps.sock` in `~/Library/Application Support/loft` |
+
+Only programs of that user can send anything through either of them.
 
 **A request** is one line of JSON in UTF-8, ending in a line feed and no longer than 64 KB. `id` is a string or a
 number of the caller's choice. **The answer** is one line with the same `id`, and either a `result` or an `error`:
@@ -105,20 +109,35 @@ that nothing was touched:
 | `InvalidArgs` | The request isn't what is described here. `id` is `null` if Loft couldn't read it. |
 | `UnknownMethod` | Loft has no such method. |
 
-What a caller has to know:
+What a caller has to know on both:
+
+- **Connecting doesn't start Loft.** If there is nothing to connect to, start Loft as below and keep trying. Loft lets
+  apps in once it is ready to answer.
+- **Answers can come in another order** than the requests, so go by `id`.
+- **Hanging up doesn't stop a call.** A `Send` whose answer never came counts as `Unconfirmed`, as on Linux.
+- **Nothing says when `Enabled` changes.** Ask `Status` again.
+
+On Windows:
 
 - **Check whose pipe it is before sending a token or a message.** While Loft isn't running, another user of the same
   computer could open a pipe with this name. The pipe's owner has to be the user: `GetSecurityInfo` with
   `OWNER_SECURITY_INFORMATION`, or `PipeOptions.CurrentUserOnly` in .NET.
-- **Connecting doesn't start Loft.** If there is no pipe, start `loft.exe --minimized` and keep trying to connect. Loft
-  opens the pipe once it is ready to answer. The name `loft.exe` works from anywhere once Loft is installed.
-- **Answers can come in another order** than the requests, so go by `id`.
-- **Closing the pipe doesn't stop a call.** A `Send` whose answer never came counts as `Unconfirmed`, as on Linux.
-- **Nothing says when `Enabled` changes.** Ask `Status` again.
+- **To start Loft,** run `loft.exe --minimized`. That name works from anywhere once Loft is installed.
 - **`Compose` brings Loft to the front** by itself. If Windows ever refuses, Loft's button flashes in the taskbar.
 
-On 28 December 2026 Keith tried finding, composing and sending there in WhatsApp, Messenger and Telegram. Slack, Element
-and NextCloud Talk haven't been tried on Windows, but Loft runs the same code for them on both systems.
+On a Mac:
+
+- **Loft isn't running** when the socket doesn't exist, and also when it refuses the connection.
+- **To start Loft,** run `open -n -g -b chat.loft.Loft --args --minimized`, or do the same through `NSWorkspace`, with
+  `createsNewApplicationInstance` on and `activates` off. The `-n` matters: without it, a Loft that is already running
+  opens its window. With it, the second Loft sees the first and ends.
+- **There is no need to check whose socket it is.** Other users can't get into that folder.
+- **An app in Apple's sandbox can't connect,** because the folder isn't its own.
+- **`Compose` brings Loft to the front** by itself.
+
+Keith tried finding, composing and sending in WhatsApp, Messenger and Telegram, on Windows on 28 December 2026 and on a
+Mac the day after. Slack, Element and NextCloud Talk haven't been tried on either. Loft runs the same code for all of
+them on every system.
 
 ## 2. What each kind can do
 
@@ -277,7 +296,7 @@ How long calls took on Keith's accounts, with the window hidden:
 
 ## 5. Starting Loft over D-Bus
 
-Linux only. [On Windows](#on-windows) the caller starts Loft.
+Linux only. [On Windows and on a Mac](#on-windows-and-on-a-mac) the caller starts Loft.
 
 It works with the Flatpak, deb and rpm. The first call starts Loft in the tray, with no window, and is answered once
 Loft is ready. The AppImage can't be started this way, because it isn't installed anywhere fixed.
@@ -345,4 +364,29 @@ Check that the first match is the right chat before using it:
 
 ```powershell
 Loft Compose @{ token = $token; account = 'whatsapp'; key = $found.matches[0].key; text = 'Hello' }
+```
+
+On a Mac, paste this into Terminal:
+
+```sh
+loft() {
+  local method=$1; shift
+  jq -nc --arg method "$method" '$ARGS.positional as $a | {id: 1, method: $method, params: ([range(0; $a | length; 2) | {key: $a[.], value: $a[. + 1]}] | from_entries)}' --args "$@" |
+    nc -U "$HOME/Library/Application Support/loft/connected-apps.sock" | jq '.result // .error'
+}
+```
+
+No answer at all means that Loft isn't running. With the code Loft shows in place of `123456`:
+
+```sh
+TOKEN=$(loft Pair code 123456 app Terminal | jq -r .token)
+loft ListAccounts token "$TOKEN"
+loft Find token "$TOKEN" account whatsapp query gail
+```
+
+Check that the first match is the right chat before using it:
+
+```sh
+KEY=$(loft Find token "$TOKEN" account whatsapp query gail | jq -r '.matches[0].key')
+loft Compose token "$TOKEN" account whatsapp key "$KEY" text 'Hello'
 ```

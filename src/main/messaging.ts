@@ -2,8 +2,8 @@ import type { ConnectedApps } from './connectedApps';
 import type { ServiceInstance } from './instances';
 
 /**
- * What Connected Apps can ask for, minus the way in (D-Bus on Linux, a named pipe on Windows)
- * and minus the pages.
+ * What Connected Apps can ask for, minus the way in (D-Bus on Linux, a named pipe on Windows,
+ * a socket on a Mac) and minus the pages.
  *
  * The contract is in docs/connected-apps.md, and the reasons behind it in
  * docs/ari-messaging-reply.md. One rule sits
