@@ -1,0 +1,55 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Loft : guide administrateur</title><link rel="stylesheet" href="style.css">
+<h1>Loft 2.0.0</h1>
+<p class="sub">Guide administrateur : installation, réglages, données et réseau</p>
+<h2>1. Administration</h2>
+<p>Loft est une application personnelle. Elle n'a ni serveur, ni compte administrateur, ni console de gestion, ni administration à distance. Chaque utilisateur installe et règle Loft pour lui-même.</p>
+<h2>2. Configuration requise</h2>
+<ul>
+<li>macOS 15 ou version ultérieure, sur un Mac avec puce Apple</li>
+<li>Windows 11</li>
+<li>Linux, avec un bureau GNOME ou KDE Plasma de préférence</li>
+</ul>
+<h2>3. Installation</h2>
+<ul>
+<li><b>macOS</b> : ouvrir l'image disque (.dmg) et glisser Loft dans le dossier Applications.</li>
+<li><b>Windows</b> : exécuter l'installateur (.exe). Il installe Loft pour l'utilisateur courant, sans droits d'administrateur.</li>
+<li><b>Linux</b> : <code>flatpak install chat.loft.Loft</code> depuis FriendlyHub, ou l'un des paquets Flatpak, DEB, RPM et AppImage.</li>
+</ul>
+<p>Les fichiers sont publiés sur https://github.com/keithvassallomt/loft/releases</p>
+<h2>4. Mises à jour</h2>
+<p>Loft n'installe jamais de mise à jour de lui-même. Les versions macOS et Windows téléchargées depuis GitHub signalent une nouvelle version, ce que l'on peut désactiver dans les réglages. Ailleurs, le magasin d'applications ou le gestionnaire de paquets s'en charge.</p>
+<h2>5. Réglages</h2>
+<p>Ils se font dans la fenêtre de Loft : ajout et suppression des services, plusieurs comptes par service, adresse d'un serveur propre pour Element et NextCloud Talk, ouverture automatique, compteurs, mode « Ne pas déranger », apparence. L'option « Connected Apps », désactivée par défaut, permet à une autre application du même ordinateur d'envoyer des messages par Loft, après un appairage par code à usage unique.</p>
+<h2>6. Cryptographie</h2>
+<p>Il n'y a rien à administrer : aucun réglage, aucune clé à créer, à distribuer ou à sauvegarder. Les algorithmes et les protocoles sont ceux du moteur web Chromium et sont décrits dans la brochure technique. Le moteur est mis à jour avec Loft.</p>
+<h2>7. Emplacement des données</h2>
+<table>
+<tr><th>Système</th><th>Réglages</th><th>Sessions et cache</th></tr>
+<tr><td>macOS (GitHub)</td><td colspan="2">~/Library/Application Support/loft</td></tr>
+<tr><td>Windows (GitHub)</td><td>%APPDATA%\loft</td><td>%LOCALAPPDATA%\loft</td></tr>
+<tr><td>Linux</td><td>~/.config/loft</td><td>~/.local/share/loft</td></tr>
+<tr><td>Linux (Flatpak)</td><td>~/.var/app/chat.loft.Loft/config/loft</td><td>~/.var/app/chat.loft.Loft/data/loft</td></tr>
+</table>
+<p style="margin-top:2.5mm">Les versions des magasins d'applications utilisent le dossier que le système leur réserve. Loft ne chiffre pas ces données : leur protection est celle du compte de l'utilisateur et du chiffrement du disque.</p>
+<h2>8. Réseau</h2>
+<ul>
+<li>Les sites des services que l'utilisateur ajoute, en HTTPS</li>
+<li>Pour les appels, des connexions WebRTC avec les serveurs du service ou directement avec le correspondant</li>
+<li>Les serveurs de Google, pour télécharger le dictionnaire du correcteur orthographique</li>
+<li>api.github.com, une fois par jour, pour les versions macOS et Windows téléchargées depuis GitHub</li>
+</ul>
+<p>L'éditeur de Loft n'exploite aucun serveur.</p>
+<h2>9. Autorisations du système</h2>
+<p>Selon le système, l'utilisateur est invité à autoriser le microphone et la caméra pour les appels, les notifications et, sur macOS, l'état de concentration.</p>
+<h2>10. Ligne de commande</h2>
+<table>
+<tr><th>Option</th><th>Effet</th></tr>
+<tr><td><code>--service=whatsapp</code></td><td>Ouvre un service (aussi messenger, slack, telegram, element, talk)</td></tr>
+<tr><td><code>--minimized</code></td><td>Démarre sans fenêtre</td></tr>
+<tr><td><code>--quit</code></td><td>Quitte Loft</td></tr>
+</table>
+<h2>11. Suppression</h2>
+<p>Pour effacer les données de connexion d'un service, le supprimer dans les réglages de Loft en choisissant d'effacer aussi ses données. Sur Windows, la désinstallation propose de supprimer les sessions et les réglages. Sur macOS, mettre Loft à la corbeille les conserve : il faut supprimer le dossier indiqué plus haut.</p>
+<h2>12. Contact</h2>
+<p>Keith Vassallo, https://loft.chat</p>
+</html>

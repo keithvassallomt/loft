@@ -71,7 +71,7 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [/] Get Loft and Connected Apps working in Apple's sandbox
   - [/] Build the package in the release workflow
   - [/] Write the listing and prepare demo logins
-  - [/] Make the French encryption declaration
+  - [x] Make the French encryption declaration
   - [ ] Submit
 
 ## README

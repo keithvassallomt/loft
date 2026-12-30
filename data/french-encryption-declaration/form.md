@@ -76,18 +76,19 @@ La cryptographie de communication est celle du moteur web Chromium (bibliothèqu
 
 ## 6. Algorithmes (one entry for each row)
 
-"Ajouter un élément pour Algorithme cryptographique" adds the next one.
+"Ajouter un élément pour Algorithme cryptographique" adds the next one. The key size field takes no commas or other special
+characters, so it gets the largest size. The technical brochure has them all.
 
 | Algorithme | Mode | Taille de clé | Fonction |
 |---|---|---|---|
-| `AES` | `GCM` | `128, 256` | `Chiffrement et intégrité des connexions (TLS, QUIC, DTLS)` |
+| `AES` | `GCM` | `256` | `Chiffrement et intégrité des connexions (TLS, QUIC, DTLS)` |
 | `ChaCha20` | `Poly1305` | `256` | `Chiffrement et intégrité des connexions (TLS, QUIC, DTLS)` |
-| `AES` | `CBC avec HMAC-SHA-1` | `128, 256` | `Connexions TLS 1.2 avec d'anciens serveurs` |
-| `AES` | `CTR avec HMAC-SHA-1, ou GCM` | `128, 256` | `Chiffrement et intégrité des appels (SRTP)` |
-| `ECDH` | `X25519, P-256, P-384` | `256, 384` | `Échange de clés (TLS, QUIC, DTLS)` |
+| `AES` | `CBC avec HMAC-SHA-1` | `256` | `Connexions TLS 1.2 avec d'anciens serveurs` |
+| `AES` | `CTR avec HMAC-SHA-1, ou GCM` | `256` | `Chiffrement et intégrité des appels (SRTP)` |
+| `ECDH` | `X25519, P-256, P-384` | `384` | `Échange de clés (TLS, QUIC, DTLS)` |
 | `ML-KEM-768` | `Hybride avec X25519` | `NA` | `Échange de clés (TLS 1.3)` |
-| `RSA` | `PSS, PKCS#1 v1.5` | `2048 à 4096, selon le serveur` | `Vérification des certificats, authentification des serveurs, échange de clés TLS 1.2` |
-| `ECDSA` | `P-256, P-384` | `256, 384` | `Vérification des certificats, authentification (TLS, DTLS)` |
+| `RSA` | `PSS, PKCS#1 v1.5` | `4096` | `Vérification des certificats, authentification des serveurs, échange de clés TLS 1.2` |
+| `ECDSA` | `P-256, P-384` | `384` | `Vérification des certificats, authentification (TLS, DTLS)` |
 | `ML-DSA` | `44, 65, 87` | `NA` | `Vérification de signatures (TLS 1.3)` |
 | `SHA-256, SHA-384, SHA-512` | `HMAC, HKDF` | `NA` | `Intégrité, dérivation de clés, empreinte des jetons d'accès` |
 
@@ -97,10 +98,11 @@ La cryptographie de communication est celle du moteur web Chromium (bibliothèqu
 |---|---|
 | Brochure commerciale | `brochure-commerciale.pdf` |
 | Brochure technique | `brochure-technique.pdf` |
-| Attestation | The form has a template to download in this section. Fill it in, sign it and upload it. It says that everything above is true and given in good faith |
+| Guide administrateur | `guide-administrateur.pdf` (optional) |
+| Attestation | The form has a template to download in this section. Fill it in, sign it and upload it. "Agissant en la qualité de": `auteur et éditeur de Loft`. "Pour le compte de": `moi-même (particulier)`. It says that everything in the form is true and given in good faith, and promises to tell ANSSI without delay about anything that changes it |
 | Document général, Extrait K bis | Only for companies |
 
-To make the two PDFs again, open the HTML files in this folder in Chromium and print them.
+To make the three PDFs again, open the HTML files in this folder in Chromium and print them.
 
 ## 8. Afterwards
 
