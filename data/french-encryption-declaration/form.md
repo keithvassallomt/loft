@@ -106,8 +106,9 @@ To make the three PDFs again, open the HTML files in this folder in Chromium and
 
 ## 8. Afterwards
 
-Two emails come: that the form has arrived, and then a link to the "attestation de déclaration". Save that PDF. It goes
-into App Store Connect, under App Information, "App Encryption Documentation":
+Two emails come: that the form has arrived, and then a link to the "attestation de déclaration". Save that PDF. Loft's is
+[`attestation.pdf`](attestation.pdf), from 30 December 2026. It also covers later versions, as long as Loft's encryption stays
+the same. The PDF goes into App Store Connect, under App Information, "App Encryption Documentation":
 
 | It asks | Answer |
 |---|---|

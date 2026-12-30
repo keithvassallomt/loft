@@ -69,8 +69,8 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [x] Release it
 - [/] Stage 6: Mac App Store
   - [/] Get Loft and Connected Apps working in Apple's sandbox
-  - [/] Build the package in the release workflow
-  - [/] Write the listing and prepare demo logins
+  - [x] Build the package in the release workflow
+  - [x] Write the listing and prepare demo logins
   - [x] Make the French encryption declaration
   - [ ] Submit
 
