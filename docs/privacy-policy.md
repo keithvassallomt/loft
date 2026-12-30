@@ -1,6 +1,6 @@
 # Loft privacy policy
 
-Last changed: 29 December 2026
+Last changed: 30 December 2026
 
 Loft is made by Keith Vassallo. It shows the messaging services you already use in one window. I run no servers for
 Loft and receive nothing from it: no messages, no contacts, no usage statistics and no crash reports.
