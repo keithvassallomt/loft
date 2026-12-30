@@ -1,0 +1,40 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Loft : brochure technique</title><link rel="stylesheet" href="style.css">
+<h1>Loft 2.0.0</h1>
+<p class="sub">Brochure technique : fonctions cryptographiques</p>
+<h2>1. Le produit</h2>
+<p>Loft (également distribué sous le nom « Loft Chat », référence chat.loft.Loft) est une application de bureau pour macOS, Windows et Linux. Elle affiche dans une seule fenêtre les sites web officiels de six services de messagerie et y ajoute des notifications, des compteurs et une icône. Loft n'est pas un outil de chiffrement.</p>
+<p>Loft est écrit en TypeScript et repose sur Electron 45, qui contient le moteur web Chromium 156 et l'environnement Node.js. Son code source est public : https://github.com/keithvassallomt/loft</p>
+<h2>2. Origine de la cryptographie</h2>
+<p>Toute la cryptographie de communication est celle de Chromium, réalisée par la bibliothèque libre BoringSSL et, pour les appels, par les bibliothèques libres de WebRTC. Loft les intègre telles qu'Electron les fournit. Loft n'ajoute aucun algorithme ni aucun protocole propre. Tous les algorithmes sont publiés et normalisés.</p>
+<h2>3. Usages</h2>
+<ul>
+<li><b>Connexions aux services</b> : TLS 1.2 et TLS 1.3, ainsi que QUIC (HTTP/3), pour la confidentialité, l'intégrité et l'authentification du serveur par certificat X.509.</li>
+<li><b>Appels audio et vidéo, partage d'écran</b> : WebRTC, avec DTLS pour l'échange des clés et les canaux de données, et SRTP pour le son et l'image.</li>
+<li><b>Interface Web Cryptography (W3C)</b> : comme tout moteur web, Chromium met à la disposition des pages affichées des fonctions normalisées (AES, RSA, ECDSA, ECDH, Ed25519, X25519, HMAC, HKDF, PBKDF2, SHA). Loft ne les utilise pas lui-même.</li>
+<li><b>Code propre à Loft</b> : uniquement des fonctions de hachage. SHA-256 sert à ne conserver que l'empreinte des jetons des applications que l'utilisateur a autorisées à communiquer avec Loft. SHA-1 sert à nommer des fichiers en cache, sans rôle de sécurité.</li>
+</ul>
+<h2>4. Algorithmes</h2>
+<table>
+<tr><th>Algorithme</th><th>Mode</th><th>Clé (bits)</th><th>Fonction</th></tr>
+<tr><td>AES</td><td>GCM</td><td>128, 256</td><td>Chiffrement et intégrité des connexions TLS, QUIC et DTLS</td></tr>
+<tr><td>ChaCha20</td><td>Poly1305</td><td>256</td><td>Chiffrement et intégrité des connexions TLS, QUIC et DTLS</td></tr>
+<tr><td>AES</td><td>CBC, avec HMAC-SHA-1</td><td>128, 256</td><td>Connexions TLS 1.2 avec d'anciens serveurs</td></tr>
+<tr><td>AES</td><td>CTR, avec HMAC-SHA-1, ou GCM</td><td>128, 256</td><td>Chiffrement et intégrité du son et de l'image des appels (SRTP)</td></tr>
+<tr><td>ECDH</td><td>X25519, P-256, P-384</td><td>256, 384</td><td>Échange de clés (TLS, QUIC, DTLS)</td></tr>
+<tr><td>ML-KEM-768</td><td>Hybride avec X25519</td><td>NA</td><td>Échange de clés résistant à l'ordinateur quantique (TLS 1.3)</td></tr>
+<tr><td>RSA</td><td>PSS, PKCS#1 v1.5</td><td>Selon le certificat du serveur, en général 2048 à 4096</td><td>Vérification des certificats et authentification des serveurs, échange de clés avec d'anciens serveurs TLS 1.2</td></tr>
+<tr><td>ECDSA</td><td>P-256, P-384</td><td>256, 384</td><td>Vérification des certificats, authentification des serveurs (TLS) et des appels (DTLS)</td></tr>
+<tr><td>ML-DSA</td><td>44, 65, 87</td><td>NA</td><td>Vérification de signatures (TLS 1.3)</td></tr>
+<tr><td>SHA-256, SHA-384, SHA-512</td><td>HMAC, HKDF</td><td>NA</td><td>Intégrité et dérivation des clés de session, empreinte des jetons d'accès (SHA-256)</td></tr>
+</table>
+<h2>5. Gestion des clés</h2>
+<p>Les clés de session sont négociées à chaque connexion entre l'ordinateur de l'utilisateur et le serveur du service ou, pour un appel, son correspondant. Elles restent en mémoire et disparaissent à la fin de la connexion. L'éditeur de Loft n'exploite aucun serveur, ne reçoit aucune clé et n'a accès à aucun contenu.</p>
+<h2>6. Ce que Loft ne fait pas</h2>
+<ul>
+<li>Loft ne chiffre pas les données qu'il conserve sur l'ordinateur. Leur protection est celle du système (droits d'accès, chiffrement du disque).</li>
+<li>Le chiffrement de bout en bout que proposent certains services est réalisé par leur propre code, chargé depuis leur site. Il ne fait pas partie de Loft.</li>
+<li>Loft ne propose à l'utilisateur ni chiffrement de fichiers, ni réseau privé virtuel, ni signature électronique, et aucun réglage de la cryptographie.</li>
+</ul>
+<h2>7. Contact</h2>
+<p>Keith Vassallo, https://loft.chat</p>
+</html>

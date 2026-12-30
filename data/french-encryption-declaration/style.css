@@ -1,0 +1,12 @@
+@page { size: A4; margin: 18mm 18mm 16mm; }
+body { font: 10.5pt/1.45 "Adwaita Sans", "Noto Sans", sans-serif; color: #1d1b22; margin: 0; }
+h1 { font-size: 22pt; margin: 0 0 2mm; }
+h2 { font-size: 12.5pt; margin: 6mm 0 1.5mm; }
+p, ul { margin: 0 0 2.5mm; }
+ul { padding-left: 5mm; }
+.sub { font-size: 12pt; color: #5b5666; margin-bottom: 5mm; }
+img { width: 100%; border-radius: 2mm; margin: 2mm 0 4mm; }
+table { border-collapse: collapse; width: 100%; font-size: 9pt; }
+th, td { border: .3mm solid #c9c5d2; padding: 1.3mm 2mm; text-align: left; vertical-align: top; }
+th { background: #f1eff5; }
+tr { break-inside: avoid; }
