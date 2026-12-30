@@ -40,6 +40,15 @@ describe('Loft from the Mac App Store', () => {
     expect(settings).toContain(`ElectronTeamID: ${team}`);
   });
 
+  it('has a profile from Apple that allows what macOS lets no app do by itself', () => {
+    // A signed file, but what it allows is in it as plain text.
+    const profile = readFileSync(join(root, 'build/loft-store.provisionprofile'), 'latin1');
+    expect(settings).toContain('provisioningProfile: build/loft-store.provisionprofile');
+    expect(profile).toMatch(/<key>com\.apple\.developer\.usernotifications\.communication<\/key>\s*<true\/>/);
+    const id = /application-identifier<\/key>\s*<string>(.+)<\/string>/;
+    expect(id.exec(profile)![1]).toBe(id.exec(rights)![1]);
+  });
+
   it('gives a reason of its own for everything macOS could ask the user about', () => {
     const reasons = [...read('electron-builder.yml').matchAll(/^ {4}(NS\w+UsageDescription): (.+)$/gm)];
     expect(reasons.map((m) => m[1])).toEqual(expect.arrayContaining(['NSBluetoothAlwaysUsageDescription', 'NSCameraUsageDescription', 'NSMicrophoneUsageDescription']));

@@ -6,10 +6,10 @@ people, chats and pictures in the screenshots are made up.
 ## Name (30 characters)
 
 ```text
-Loft
+Loft Chat
 ```
 
-If somebody has it already, `Loft Chat`, as in the Microsoft Store.
+As in the Microsoft Store. "Loft" was taken. On the Mac the app itself is called Loft.
 
 ## Subtitle (30 characters)
 
@@ -77,8 +77,17 @@ messaging,all in one,multiple accounts,team chat,video calls,side by side,notifi
 
 ## Screenshots
 
-Up to ten, all 2880 x 1800, 2560 x 1600, 1440 x 900 or 1280 x 800, without transparency. Not made yet. They have to show
-Loft on a Mac, so those of the Microsoft Store can't be used.
+In `screenshots/`, in this order. All are 2880 x 1800 and without transparency, as Apple asks. There is no field for captions.
+The background is the sky of the DMG's window (`assets/dmg/sky.webp`), blurred.
+
+| File | What it shows |
+|------|---------------|
+| `1-grid.png` | The grid, with four services side by side |
+| `2-one-service.png` | One service open, and what is unread in the others in the sidebar |
+| `3-work.png` | A work chat, with private ones pinned to the sidebar |
+| `4-dark.png` | Dark mode |
+| `5-add-a-service.png` | All six services, and a second account of one already added |
+| `6-settings.png` | An account's name, icon and when it opens |
 
 ## The rest
 
@@ -90,7 +99,7 @@ Loft on a Mac, so those of the Microsoft Store can't be used.
 | Age rating, in-app controls | None |
 | Age rating, capabilities | Messaging and Chat: yes. Unrestricted Web Access: no, since Loft opens only the services in its list, and links in messages open outside it. User-Generated Content, Social Media, Shared Location, Advertising: no |
 | Age rating, everything else | None |
-| Release | By hand, after the review |
+| Release | Automatically, after the review |
 
 These three are statements by the owner, so what is here is only a suggestion:
 

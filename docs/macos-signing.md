@@ -44,7 +44,7 @@ In a release, the workflow also sends it to App Store Connect. By hand it does t
 ### Setting it up
 
 1. In Keychain Access, choose Certificate Assistant and then "Request a Certificate From a Certificate Authority", and save the request to disk.
-2. In the [Apple developer account](https://developer.apple.com/account/resources/certificates/add), make a certificate of the type "Mac Installer Distribution" with it. Download it and open it. The package is signed with this one, and Loft inside it with "Apple Distribution", which is made the same way.
+2. In the [Apple developer account](https://developer.apple.com/account/resources/certificates/add), make a certificate of the type "Mac Installer Distribution" with it. Download it and open it. The package is signed with this one, and Loft inside it with "Apple Distribution", which is made the same way. If Keychain Access doesn't trust one of them, install Apple's own "Worldwide Developer Relations - G3" from [apple.com/certificateauthority](https://www.apple.com/certificateauthority/).
 3. [Make a profile](https://developer.apple.com/account/resources/profiles/add) of the type "Mac App Store Connect" for `chat.loft.Loft` and the certificate "Apple Distribution". Save it as `build/loft-store.provisionprofile`.
 4. In Keychain Access, select "Apple Distribution" and "3rd Party Mac Developer Installer" together under "My Certificates", and export both into one `.p12` file with a password.
 5. Add two secrets to the environment `signing`, in the same way as for the DMG:
@@ -54,7 +54,7 @@ In a release, the workflow also sends it to App Store Connect. By hand it does t
 
 ### What to know
 
-- Both certificates run out after a year. The App Store keeps Loft then, but takes no new version until there are new ones, with a new profile.
+- Both certificates run out after a year: "Apple Distribution" at the end of March 2027, and the profile with it, and the other one at the end of December 2027. The App Store keeps Loft then, but takes no new version until there are new ones, with a new profile.
 - The App Store takes each build number once, so the workflow makes it from the date and time.
 - France wants a declaration about Loft's encryption, and Apple wants to see the answer. What to put into it is in [`data/french-encryption-declaration/form.md`](../data/french-encryption-declaration/form.md).
 - What goes on Loft's page there is in [`data/mac-app-store/listing.md`](../data/mac-app-store/listing.md).

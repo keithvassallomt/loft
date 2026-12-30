@@ -130,6 +130,6 @@ jobs:
           PACKAGE: ${{ steps.store.outputs.package }}
           BUILD: ${{ steps.store.outputs.build }}
           # The number App Store Connect gave Loft. It is in the address of Loft's page in the store.
-          APP_ID: ''
+          APP_ID: '6854244147'
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
