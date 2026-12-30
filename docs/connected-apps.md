@@ -79,7 +79,8 @@ about D-Bus.
 | | Where to connect |
 |---|---|
 | Windows | The named pipe `\\.\pipe\chat.loft.Loft-NAME`, where `NAME` is the user's Windows name (`GetUserName`, or `%USERNAME%`) |
-| Mac | The Unix socket `connected-apps.sock` in `~/Library/Application Support/loft` |
+| Mac, Loft from GitHub | The Unix socket `connected-apps.sock` in `~/Library/Application Support/loft` |
+| Mac, Loft from the App Store | The same in `~/Library/Group Containers/W4SF9AYV8T.chat.loft.Loft` |
 
 Only programs of that user can send anything through either of them.
 
@@ -129,12 +130,15 @@ On Windows:
 
 On a Mac:
 
-- **Loft isn't running** when the socket doesn't exist, and also when it refuses the connection.
+- **Try both places.** A caller can't tell which Loft the user has, and the user may have changed from one to the other.
+- **Loft isn't running** when neither lets you connect. Just try, instead of looking for the file first: macOS doesn't let
+  other apps look into the App Store's folder, although they can connect.
 - **To start Loft,** run `open -n -g -b chat.loft.Loft --args --minimized`, or do the same through `NSWorkspace`, with
   `createsNewApplicationInstance` on and `activates` off. The `-n` matters: without it, a Loft that is already running
   opens its window. With it, the second Loft sees the first and ends.
-- **There is no need to check whose socket it is.** Other users can't get into that folder.
-- **An app in Apple's sandbox can't connect,** because the folder isn't its own.
+- **There is no need to check whose socket it is.** Other users can't get into either folder.
+- **An app in Apple's sandbox** can connect only to Loft from the App Store, and only if the same developer signed it. It
+  needs `W4SF9AYV8T.chat.loft.Loft` under `com.apple.security.application-groups` in its entitlements.
 - **`Compose` brings Loft to the front** by itself.
 
 Keith tried finding, composing and sending in WhatsApp, Messenger and Telegram, on Windows on 28 December 2026 and on a
@@ -372,9 +376,11 @@ On a Mac, paste this into Terminal:
 
 ```sh
 loft() {
-  local method=$1; shift
-  jq -nc --arg method "$method" '$ARGS.positional as $a | {id: 1, method: $method, params: ([range(0; $a | length; 2) | {key: $a[.], value: $a[. + 1]}] | from_entries)}' --args "$@" |
-    nc -U "$HOME/Library/Application Support/loft/connected-apps.sock" | jq '.result // .error'
+  local method=$1 request folder; shift
+  request=$(jq -nc --arg method "$method" '$ARGS.positional as $a | {id: 1, method: $method, params: ([range(0; $a | length; 2) | {key: $a[.], value: $a[. + 1]}] | from_entries)}' --args "$@")
+  for folder in "Application Support/loft" "Group Containers/W4SF9AYV8T.chat.loft.Loft"; do
+    nc -U "$HOME/Library/$folder/connected-apps.sock" <<< "$request" && break
+  done | jq '.result // .error'
 }
 ```
 

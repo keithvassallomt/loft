@@ -31,10 +31,25 @@ describe('the DMG for Macs', () => {
 describe('the workflow for Macs', () => {
   const steps = workflow.split(/\n(?= {6}- )/);
 
-  it('shows the secrets only to the step that signs', () => {
+  it('shows the secrets only to the steps that sign or upload', () => {
     const withSecrets = steps.filter((step) => step.includes('${{ secrets.'));
-    expect(withSecrets).toHaveLength(1);
+    expect(withSecrets).toHaveLength(3);
     expect(withSecrets[0]).toContain('electron-builder --mac dmg');
+    expect(withSecrets[1]).toContain('electron-builder --mac mas');
+    expect(withSecrets[2]).toContain('altool --upload-package');
+  });
+
+  it('publishes the DMG even when something about the App Store goes wrong', () => {
+    const dmg = steps.findIndex((step) => step.includes('name: Loft for Macs\n'));
+    const store = steps.slice(dmg + 1).filter((step) => step.includes('run:'));
+    expect(store).toHaveLength(2);
+    for (const step of store) expect(step).toContain("continue-on-error: ${{ github.ref_type == 'tag' }}");
+  });
+
+  it('sends the package to App Store Connect only in a release or when asked to', () => {
+    const upload = steps.find((step) => step.includes('altool --upload-package'))!;
+    expect(upload).toContain("(github.ref_type == 'tag' || inputs.app_store)");
+    expect(workflow).toMatch(/app_store:\n(?: {8}.+\n)*? {8}default: false/);
   });
 
   it('never makes one that is not signed and notarized', () => {

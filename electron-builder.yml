@@ -58,6 +58,29 @@ mac:
     NSMicrophoneUsageDescription: So that others can hear you in calls and voice messages.
     NSAudioCaptureUsageDescription: So that others in a call can hear the sound of what you share.
     NSFocusStatusUsageDescription: So that chats and calls make no sound while a Focus is on.
+    # In place of what Electron says there, which gives no reason. Loft doesn't use Bluetooth itself,
+    # but Chromium can, and the App Store wants the reason of every app that could.
+    NSBluetoothAlwaysUsageDescription: So that a service can use a Bluetooth device that you pick.
+    NSBluetoothPeripheralUsageDescription: So that a service can use a Bluetooth device that you pick.
+# The package for the Mac App Store. It takes everything from `mac` above that isn't different here.
+mas:
+  # In Apple's sandbox, which the store asks for, the helper programs get what Loft itself has.
+  entitlements: build/entitlements.mas.plist
+  entitlementsInherit: build/entitlements.mas.inherit.plist
+  entitlementsLoginHelper: build/entitlements.mas.inherit.plist
+  # Only for apps from outside the store. With it, each helper would need the camera and the
+  # microphone in a list of its own, which the sandbox doesn't take.
+  hardenedRuntime: false
+  # As above, but for the store's certificate.
+  provisioningProfile: build/loft-store.provisionprofile
+  artifactName: ${productName}-${version}-${arch}-store.${ext}
+  extendInfo:
+    # How Electron finds the folder that its processes share.
+    ElectronTeamID: W4SF9AYV8T
+    # The store wants these from an app that asks about Focus: Loft handles messages and calls.
+    NSUserActivityTypes:
+      - INSendMessageIntent
+      - INStartCallIntent
 # The disk image that Loft comes in on a Mac. Its picture shows Loft flying to the Applications folder
 # and is drawn by scripts/rasterize-icons.sh, with the same two places in it. Finder writes the names
 # in black on any picture, so it is bright there.

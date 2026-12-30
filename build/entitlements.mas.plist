@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <!-- The Mac App Store takes no app without Apple's sandbox. Everything below is what Loft may
+         still do in it. -->
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <!-- A folder outside the sandbox's own, which Loft's processes need to find each other and
+         Connected Apps to find Loft. -->
+    <key>com.apple.security.application-groups</key>
+    <array>
+      <string>W4SF9AYV8T.chat.loft.Loft</string>
+    </array>
+    <!-- Chromium compiles the pages' scripts while it runs, which signed apps may not do otherwise. -->
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <!-- The services, and calls, in which the other side connects to Loft. -->
+    <key>com.apple.security.network.client</key>
+    <true/>
+    <key>com.apple.security.network.server</key>
+    <true/>
+    <!-- Calls. The user is still asked, once for each. -->
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+    <key>com.apple.security.device.camera</key>
+    <true/>
+    <!-- Files that the user picks to send, and places they pick to save one. -->
+    <key>com.apple.security.files.user-selected.read-write</key>
+    <true/>
+    <!-- Being told whether a Focus is on. The profile allows this only to the app these two name. -->
+    <key>com.apple.developer.usernotifications.communication</key>
+    <true/>
+    <key>com.apple.application-identifier</key>
+    <string>W4SF9AYV8T.chat.loft.Loft</string>
+    <key>com.apple.developer.team-identifier</key>
+    <string>W4SF9AYV8T</string>
+  </dict>
+</plist>

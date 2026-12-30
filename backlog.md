@@ -33,7 +33,7 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [/] Build the installer
   - [/] Show an update notice with a download link
   - [/] Sign it in the release workflow
-  - [ ] Buy the Certum certificate and pass the identity check
+  - [/] Buy the Certum certificate and pass the identity check
   - [ ] Give the release workflow the certificate
   - [ ] Try the signing without a release
   - [x] Release it
@@ -67,10 +67,11 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [x] Try the workflow without a release
   - [/] Show an update notice with a download link
   - [x] Release it
-- [ ] Stage 6: Mac App Store
-  - [ ] Get Loft and Connected Apps working in Apple's sandbox
-  - [ ] Build the package in the release workflow
-  - [ ] Write the listing and prepare demo logins
+- [/] Stage 6: Mac App Store
+  - [/] Get Loft and Connected Apps working in Apple's sandbox
+  - [/] Build the package in the release workflow
+  - [/] Write the listing and prepare demo logins
+  - [/] Make the French encryption declaration
   - [ ] Submit
 
 ## README

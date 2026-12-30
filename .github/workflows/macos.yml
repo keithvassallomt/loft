@@ -1,10 +1,15 @@
-# The DMG for Macs with Apple silicon, signed and notarized. The release workflow uses this, and it
-# can be started by hand to try it: it publishes nothing. How the signing is set up is in
-# docs/macos-signing.md.
+# Loft for Macs with Apple silicon: the DMG, signed and notarized, and the package for the Mac App
+# Store. The release workflow uses this, and it can be started by hand to try it: it publishes
+# nothing. How the signing is set up is in docs/macos-signing.md.
 name: macos
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      app_store:
+        description: Send the package to App Store Connect too, for TestFlight
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -28,7 +33,8 @@ jobs:
           npm run build
           node scripts/buildHelper.mjs --required
 
-      # Only now, when the code of most of the packages above has run. No other step gets the secrets.
+      # Only now, when the code of most of the packages above has run. Apart from the two steps for
+      # the App Store at the end, no other step gets secrets.
       #
       # Apple checks two things: Loft, and then the DMG with Loft in it. Each gets Apple's answer
       # attached, so that a Mac without a network can open the DMG and start Loft.
@@ -74,3 +80,56 @@ jobs:
           name: Loft for Macs
           path: dist-electron/*.dmg
           if-no-files-found: error
+
+      # The App Store takes only apps in Apple's sandbox, signed with other certificates. So this is a
+      # build of its own, and macOS doesn't start it until it comes from the App Store or TestFlight.
+      #
+      # In a release, nothing that goes wrong from here on may keep the DMG from being published.
+      - name: Build the package for the App Store
+        id: store
+        continue-on-error: ${{ github.ref_type == 'tag' }}
+        run: |
+          for name in CSC_LINK CSC_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::warning::The secret for $name is missing, so there is no package for the App Store. See docs/macos-signing.md."
+              exit 0
+            fi
+          done
+          # The App Store takes each number once, and only if it is higher than the last one.
+          read -r day hour minute <<< "$(date -u '+%y%m%d %H %M')"
+          build="$day.$((10#$hour * 60 + 10#$minute))"
+          npx electron-builder --mac mas --publish never --config.forceCodeSigning=true --config.buildVersion="$build"
+          package=$(ls dist-electron/mas-arm64/*.pkg)
+          pkgutil --check-signature "$package"
+          app=$(ls -d dist-electron/mas-arm64/*.app)
+          codesign --verify --deep --strict "$app"
+          test -f "$app/Contents/Resources/app.asar.unpacked/dist/native/loft-focus.node"
+          echo "package=$package" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+        env:
+          CSC_LINK: ${{ secrets.APPLE_STORE_CERTIFICATE }}
+          CSC_KEY_PASSWORD: ${{ secrets.APPLE_STORE_CERTIFICATE_PASSWORD }}
+      - uses: actions/upload-artifact@v7
+        if: steps.store.outputs.package
+        with:
+          name: Loft for the Mac App Store
+          path: ${{ steps.store.outputs.package }}
+          if-no-files-found: error
+
+      # This only puts it where the owner can try it in TestFlight and submit it. Nobody else gets to
+      # see it before that and Apple's review.
+      - name: Send the package to App Store Connect
+        if: steps.store.outputs.package && (github.ref_type == 'tag' || inputs.app_store)
+        continue-on-error: ${{ github.ref_type == 'tag' }}
+        run: |
+          # All of it is spelled out because altool has been known to pick another app of the same owner.
+          xcrun altool --upload-package "$PACKAGE" --platform macos --apple-id "$APP_ID" --bundle-id chat.loft.Loft \
+            --bundle-version "$BUILD" --bundle-short-version-string "$(node -p "require('./package.json').version")" \
+            --username "$APPLE_ID" --app-password @env:APPLE_PASSWORD
+        env:
+          PACKAGE: ${{ steps.store.outputs.package }}
+          BUILD: ${{ steps.store.outputs.build }}
+          # The number App Store Connect gave Loft. It is in the address of Loft's page in the store.
+          APP_ID: ''
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
