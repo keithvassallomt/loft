@@ -36,7 +36,7 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [ ] Buy the Certum certificate and pass the identity check
   - [ ] Give the release workflow the certificate
   - [ ] Try the signing without a release
-  - [ ] Release it
+  - [x] Release it
 
 ## Loft on macOS
 
@@ -66,7 +66,7 @@ When an item ships, remove it and make sure `CHANGELOG.md` covers it.
   - [x] Give the release workflow the certificate
   - [x] Try the workflow without a release
   - [/] Show an update notice with a download link
-  - [ ] Release it
+  - [x] Release it
 - [ ] Stage 6: Mac App Store
   - [ ] Get Loft and Connected Apps working in Apple's sandbox
   - [ ] Build the package in the release workflow
