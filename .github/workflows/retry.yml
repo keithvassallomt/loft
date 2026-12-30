@@ -1,0 +1,36 @@
+# GitHub sometimes has no Mac for a job, cancels it after 15 minutes and leaves it at that. This starts
+# such a run again, up to ten attempts in all. To stop it, cancel the run that it keeps starting.
+name: retry
+on:
+  # GitHub only looks at this on the default branch.
+  workflow_run:
+    workflows: [release, macos]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The number of the run, as in its address
+        required: true
+permissions:
+  contents: read
+  actions: write
+  # What GitHub writes on a job is the only way to tell why it was cancelled.
+  checks: read
+# In case GitHub also starts this for an attempt that it started itself.
+concurrency:
+  group: retry-${{ github.event.workflow_run.id || inputs.run }}
+jobs:
+  retry:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    # Ten attempts without a machine take two and a half hours.
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/retryWithoutMachine.mjs
+        env:
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run }}
+          GITHUB_TOKEN: ${{ github.token }}

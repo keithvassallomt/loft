@@ -108,6 +108,23 @@ jobs:
             windows/*.exe
             macos/*.dmg
 
+  # What goes wrong with the package for the App Store holds up nothing above, so without this a release
+  # would look fine that never got there. It most likely fails once a year, when the certificates and
+  # the profile have run out.
+  app-store:
+    needs: [build, macos]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that Loft reached the App Store
+        run: |
+          if [ "$SENT" != success ]; then
+            echo "::error::The release is out, but this version didn't reach App Store Connect. The job macos / build says why. If a certificate or the profile has run out, docs/macos-signing.md says how to renew them. Then start the macos workflow by hand, with the box for App Store Connect ticked."
+            exit 1
+          fi
+        env:
+          SENT: ${{ needs.macos.outputs.app_store }}
+
   windows:
     uses: ./.github/workflows/windows.yml
     # For the certificate. Without this, the environment's secrets arrive empty.

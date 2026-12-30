@@ -306,7 +306,9 @@ On a Mac, Loft comes as **a DMG on GitHub** (`mac` and `dmg` in `electron-builde
 - The socket for Connected Apps is in a group folder, because its path inside the sandbox would be over the 103 characters that macOS allows. Any program of the user can connect to it, but not look into the folder.
 - `process.mas` is how the code tells. The bundle id is the same as the DMG's, so both share the permissions and the login item.
 - macOS doesn't start it before it has been through App Store Connect. To try the sandbox on a Mac, build it with another `appId` and sign it with the Developer ID certificate, without the three rights that need the profile.
-- **In a release, nothing that goes wrong with it may hold up the DMG** (`continue-on-error`).
+- **In a release, nothing that goes wrong with it may hold up the DMG** (`continue-on-error`). The last job of the release, `app-store`, fails instead, once everything is published.
+
+**GitHub is often out of Macs**: it cancels a job that got none within 15 minutes and never tries again. `.github/workflows/retry.yml` does (`scripts/retryWithoutMachine.mjs`), but only when that is all that went wrong, which only the note GitHub leaves on the job tells.
 
 **A new version is announced only in the installer's and the DMG's Loft** (`src/main/updates.ts`), because a store or a package manager does it everywhere else. `Platform.downloadEnding` switches it on. Loft asks GitHub once a day for the latest release, and shows a green arrow in the rail and a line on the About page if that has a file for this system. It never downloads anything.
 

@@ -54,7 +54,8 @@ In a release, the workflow also sends it to App Store Connect. By hand it does t
 
 ### What to know
 
-- Both certificates run out after a year: "Apple Distribution" at the end of March 2027, and the profile with it, and the other one at the end of December 2027. The App Store keeps Loft then, but takes no new version until there are new ones, with a new profile.
+- Both certificates run out after a year: "Apple Distribution" at the end of March 2027, and the profile with it, and the other one at the end of December 2027. The App Store keeps Loft then, but takes no new version until there are new ones, with a new profile. A release still goes out then, but its last job, `app-store`, fails and says so. Renew them as above, replace the two secrets, and start the `macos` workflow by hand on `main` with the box ticked.
+- A package can also be refused after it has arrived, while App Store Connect processes it. The workflow doesn't see that. Apple writes an email.
 - The App Store takes each build number once, so the workflow makes it from the date and time.
 - France wants a declaration about Loft's encryption, and Apple wants to see the answer. What to put into it is in [`data/french-encryption-declaration/form.md`](../data/french-encryption-declaration/form.md).
 - What goes on Loft's page there is in [`data/mac-app-store/listing.md`](../data/mac-app-store/listing.md).

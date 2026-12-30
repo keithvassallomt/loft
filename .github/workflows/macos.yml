@@ -4,6 +4,10 @@
 name: macos
 on:
   workflow_call:
+    outputs:
+      app_store:
+        description: Whether the package reached App Store Connect. Anything but "success" means that it didn't.
+        value: ${{ jobs.build.outputs.app_store }}
   workflow_dispatch:
     inputs:
       app_store:
@@ -17,6 +21,8 @@ jobs:
     runs-on: macos-26
     # Apple mostly answers within minutes, but doesn't promise to.
     timeout-minutes: 60
+    outputs:
+      app_store: ${{ steps.send.outcome }}
     # Holds what is needed to sign as Keith, and gives it only to main and to release tags.
     environment:
       name: signing
@@ -84,7 +90,8 @@ jobs:
       # The App Store takes only apps in Apple's sandbox, signed with other certificates. So this is a
       # build of its own, and macOS doesn't start it until it comes from the App Store or TestFlight.
       #
-      # In a release, nothing that goes wrong from here on may keep the DMG from being published.
+      # In a release, nothing that goes wrong from here on may keep the DMG from being published. The
+      # release says so itself when it is out, in its job `app-store`.
       - name: Build the package for the App Store
         id: store
         continue-on-error: ${{ github.ref_type == 'tag' }}
@@ -119,6 +126,7 @@ jobs:
       # This only puts it where the owner can try it in TestFlight and submit it. Nobody else gets to
       # see it before that and Apple's review.
       - name: Send the package to App Store Connect
+        id: send
         if: steps.store.outputs.package && (github.ref_type == 'tag' || inputs.app_store)
         continue-on-error: ${{ github.ref_type == 'tag' }}
         run: |
